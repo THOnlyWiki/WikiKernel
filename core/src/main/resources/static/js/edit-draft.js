@@ -122,6 +122,7 @@
     var originalText = getText();
     var originalHash = hash(originalText);
     var submitted = false;
+    var transferring = false;
     var timer = null;
     var notice = document.getElementById('edit-draft-notice');
     var noticeText = document.getElementById('edit-draft-notice-text');
@@ -141,6 +142,7 @@
     textarea.addEventListener('change', scheduleSave);
 
     window.addEventListener('beforeunload', function (event) {
+        if (transferring) return;
         if (!isDirty()) {
             return;
         }
@@ -148,6 +150,10 @@
         event.preventDefault();
         event.returnValue = ''; // 现代浏览器显示自带的离开确认，必须确认才会关闭
         return '';
+    });
+    window.addEventListener('wiki:namespace-transfer', function () {
+        saveDraft();
+        transferring = true;
     });
     window.addEventListener('pagehide', function () {
         if (isDirty()) {

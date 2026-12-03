@@ -33,8 +33,8 @@ public final class AiAgentHeadProvider implements HtmlHeadProvider {
     @Override
     public List<String> headItems(HeadContext context) {
         return List.of(
-                "<link rel=\"stylesheet\" href=\"/plugins/ai-agent/ai-agent.css\">",
+                "<link rel=\"stylesheet\" href=\"/plugins/ai-agent/ai-agent.css?v=2\">",
                 "<script defer src=\"/plugins/ai-agent/ai-keys.js\"></script>",
-                "<script defer src=\"/plugins/ai-agent/ai-agent.js\"></script>");
+                "<script defer src=\"/plugins/ai-agent/ai-agent.js?v=2\"></script>");
     }
 }

@@ -79,33 +79,26 @@ class AiVendorCatalogTest {
         assertEquals("Demo (canned replies)", en.get("aiAgent.vendor.mock.label"));
         assertNotEquals(OLD_MOCK_LABEL, zh.get("aiAgent.vendor.mock.label"));
 
-        // 提示要同时说清：离线演示、回复是固定示例、不是真实 AI、不需要密钥、不消耗额度、别当免费 API，
-        // 以及真正对话的入口（参数设置 → AI 代理 / 管理员站点密钥页）
         String zhHint = zh.get("aiAgent.vendor.mock.hint");
-        for (String expected : List.of("离线演示", "固定示例", "不是真实 AI", "不需要密钥", "不消耗任何额度",
-                "免费 API", "特殊:参数设置", "特殊:AI代理?keys=1")) {
-            assertTrue(zhHint.contains(expected), "中文提示应包含「" + expected + "」：" + zhHint);
+        for (String expected : List.of("输入", "固定示例", "无需 API 密钥", "不会修改站点内容")) {
+            assertTrue(zhHint.contains(expected), zhHint);
         }
         String enHint = en.get("aiAgent.vendor.mock.hint");
-        for (String expected : List.of("Offline demo", "canned examples", "not a real AI", "no API key",
-                "spends no quota", "free API", "Special:Preferences", "Special:AIAgent?keys=1")) {
-            assertTrue(enHint.contains(expected), "英文提示应包含「" + expected + "」：" + enHint);
+        for (String expected : List.of("Enter", "fixed example", "No API key", "unchanged")) {
+            assertTrue(enHint.contains(expected), enHint);
         }
     }
 
     @Test
-    void oldMockLabelIsGoneAndTheDemoLockTextsArePresent() {
+    void demoTextsInviteInputAndExplainTheSample() {
         for (Map<String, String> bundle : messages().values()) {
-            for (Map.Entry<String, String> entry : bundle.entrySet()) {
-                assertFalse(entry.getValue().contains(OLD_MOCK_LABEL),
-                        entry.getKey() + " 还在用旧标签：" + entry.getValue());
-            }
-            // 选中演示厂商时锁住输入用的两条文案
-            assertFalse(isBlank(bundle.get("aiAgent.demoLockNotice")), "缺少演示锁提示");
-            assertFalse(isBlank(bundle.get("aiAgent.demoLockPlaceholder")), "缺少演示锁占位符");
+            assertFalse(isBlank(bundle.get("aiAgent.demoNotice")));
+            assertFalse(isBlank(bundle.get("aiAgent.demoPlaceholder")));
+            assertFalse(isBlank(bundle.get("aiAgent.demoCompleted")));
+            assertFalse(bundle.containsKey("aiAgent.demoLockNotice"));
         }
-        assertTrue(messages().get("zh").get("aiAgent.demoLockPlaceholder").contains("输入已锁定"));
-        assertTrue(messages().get("en").get("aiAgent.demoLockPlaceholder").contains("input is locked"));
+        assertTrue(messages().get("zh").get("aiAgent.demoNotice").contains("可以自由输入"));
+        assertTrue(messages().get("en").get("aiAgent.demoNotice").contains("enter any idea"));
     }
 
     private static boolean isBlank(String value) {

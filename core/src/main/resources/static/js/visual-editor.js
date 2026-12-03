@@ -176,18 +176,17 @@
     }
 
     function apply() {
-        if (!active || !textarea || busy) {
-            return;
-        }
+        if (busy) return Promise.resolve(false);
+        if (!active || !textarea) return Promise.resolve(true);
         if (!dirty) {
             close();
             window.wikiCodeEditor?.focus();
-            return;
+            return Promise.resolve(true);
         }
         setBusy(true);
         surface.contentEditable = 'false';
         showMessage(msg('veApplying'), true);
-        post('/api/pages/visual/serialize', {
+        return post('/api/pages/visual/serialize', {
             title: title,
             html: surface.innerHTML,
             tokens: JSON.stringify(tokens)
@@ -196,12 +195,12 @@
             surface.contentEditable = 'true';
             if (!result || result.code !== 200) {
                 showMessage((result && result.message) || msg('veFailed'));
-                return;
+                return false;
             }
             var text = result.data && result.data.text;
             if (typeof text !== 'string') {
                 showMessage(msg('veFailed'));
-                return;
+                return false;
             }
             if (window.wikiCodeEditor) {
                 window.wikiCodeEditor.setValue(text);
@@ -213,10 +212,12 @@
             window.wikiEditDraft?.save();
             window.wikiCodeEditor?.focus();
             showMessage(msg('veApplied'), true);
+            return true;
         }).catch(function () {
             setBusy(false);
             surface.contentEditable = 'true';
             showMessage(msg('veFailed'));
+            return false;
         });
     }
 
@@ -1010,6 +1011,7 @@
         }
     });
 
+    window.wikiVisualEditor = { apply: apply };
     // ?veaction=edit：页面加载即打开可视化编辑（URL 参数控制，与 MediaWiki 一致）
     if (autoOpen) {
         open();

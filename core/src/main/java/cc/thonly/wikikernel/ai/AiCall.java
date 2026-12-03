@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.*;
 public class AiCall {
     @TableId(type = IdType.AUTO) private Long id;
     @DbColumn private String provider;
+    @DbColumn private Long actorUserId;
     @DbColumn private String model;
     @DbColumn private String outcome;
     @DbColumn private Long durationMs;

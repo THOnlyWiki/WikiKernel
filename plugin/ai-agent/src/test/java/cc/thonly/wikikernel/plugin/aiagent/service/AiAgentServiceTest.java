@@ -34,6 +34,7 @@ class AiAgentServiceTest {
 
     private AiAgentFakes.Fixture fixture() {
         AiAgentFakes.Fixture fixture = new AiAgentFakes.Fixture();
+        fixture.useScriptedProvider();
         fixture.page(PAGE, "原始内容第一行\n");
         return fixture;
     }
@@ -72,7 +73,7 @@ class AiAgentServiceTest {
 
         Map<String, Object> data = fixture.service.chat(agent, null, null, "请给 页面：" + PAGE + " 追加一节");
 
-        assertEquals("mock", data.get("provider"));
+        assertEquals("deepseek", data.get("provider"));
         assertEquals("mock", data.get("model"));
         @SuppressWarnings("unchecked")
         Map<String, Object> proposal = (Map<String, Object>) data.get("proposal");
@@ -107,7 +108,7 @@ class AiAgentServiceTest {
 
         assertEquals(Boolean.TRUE, applied.get("ok"));
         assertEquals(Boolean.FALSE, applied.get("editedByUser"));
-        assertEquals("mock/mock", applied.get("aiModel"));
+        assertEquals("deepseek/deepseek-chat", applied.get("aiModel"));
         assertNotNull(applied.get("revisionId"));
 
         // 保存路径必须走 EditSubmitter：source=ai + AI 水印 + 基准版本（乐观锁）
@@ -115,10 +116,10 @@ class AiAgentServiceTest {
         EditSubmitter.Request request = fixture.editSubmitter.requests.get(0);
         assertEquals(EditSubmitter.SOURCE_AI, request.source());
         assertTrue(request.aiAssisted(), "AI 协助的版本应带水印标记");
-        assertEquals("mock/mock", request.aiModel());
+        assertEquals("deepseek/deepseek-chat", request.aiModel());
         assertEquals(agent.id(), request.actorUserId());
         assertEquals(baseRevision, request.baseRevisionId());
-        assertEquals("AI 代理（mock/mock）：补充一节", request.summary());
+        assertEquals("AI 代理（deepseek/deepseek-chat）：补充一节", request.summary());
         assertTrue(request.content().contains("AI 代理演示"), request.content());
 
         // 页面已保存；提案从会话里移除
@@ -240,6 +241,7 @@ class AiAgentServiceTest {
     @Test
     void applyAllSubmitsEveryPendingProposalInOneSession() {
         AiAgentFakes.Fixture fixture = new AiAgentFakes.Fixture();
+        fixture.useScriptedProvider();
         Viewer agent = fixture.agent("代理癸");
         String page = "AI代理多页演示页";
         String template = "模板:" + page + "导航";
@@ -264,6 +266,7 @@ class AiAgentServiceTest {
     @Test
     void applyAllKeepsFailedEntriesWithReasons() {
         AiAgentFakes.Fixture fixture = new AiAgentFakes.Fixture();
+        fixture.useScriptedProvider();
         Viewer agent = fixture.agent("代理子");
         String page = "AI代理批量失败页";
         Map<String, Object> chat = fixture.service.chat(agent, null, null, "页面：" + page + " 新建演示");
@@ -307,7 +310,7 @@ class AiAgentServiceTest {
         Map<String, Object> restored = fixture.service.sessionView(agent, session);
 
         assertEquals(session, restored.get("session"));
-        assertEquals("mock", restored.get("provider"));
+        assertEquals("deepseek", restored.get("provider"));
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> messages = (List<Map<String, Object>>) restored.get("messages");
         assertEquals("user", messages.get(0).get("role"));
@@ -329,7 +332,7 @@ class AiAgentServiceTest {
 
     @Test
     void stateExposesProvidersWithoutSecrets() {
-        AiAgentFakes.Fixture fixture = fixture();
+        AiAgentFakes.Fixture fixture = new AiAgentFakes.Fixture();
         Viewer agent = fixture.agent("代理卯");
         fixture.aiConfig.userEntries.put("deepseek", new AiConfigEntry("deepseek", "sk-secret-1234").entry());
 
@@ -351,7 +354,7 @@ class AiAgentServiceTest {
         AiAgentFakes.Fixture fixture = fixture();
         Viewer agent = fixture.agent("代理辰");
         fixture.aiConfig.settings = new AiConfig.Settings(
-                "mock", false, 1, 180, "", 4000, 120, 200, 60);
+                "deepseek", false, 1, 180, "", 4000, 120, 200, 60);
 
         Map<String, Object> limited = fixture.service.chat(agent, null, null, "页面：" + PAGE + " 追加演示");
 
@@ -362,7 +365,7 @@ class AiAgentServiceTest {
 
     @Test
     void unavailableVendorIsReported() {
-        AiAgentFakes.Fixture fixture = fixture();
+        AiAgentFakes.Fixture fixture = new AiAgentFakes.Fixture();
         Viewer agent = fixture.agent("代理巳");
 
         AiAgentException exception = assertThrows(AiAgentException.class,
@@ -372,7 +375,7 @@ class AiAgentServiceTest {
 
     @Test
     void providerPriorityUserThenSiteThenYaml() {
-        AiAgentFakes.Fixture fixture = fixture();
+        AiAgentFakes.Fixture fixture = new AiAgentFakes.Fixture();
         Viewer agent = fixture.agent("代理午");
 
         // 只有 yaml 里配了密钥 → 来源 yaml

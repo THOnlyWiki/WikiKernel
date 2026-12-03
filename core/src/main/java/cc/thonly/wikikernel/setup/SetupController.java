@@ -64,10 +64,10 @@ public class SetupController {
         if (setupService.isRequired()) {
             return wizard(false);
         }
-        // 没有配置密钥时保持开放（旧版向导生成的配置 / 手动删除了密钥）：下次写入配置会生成并显示密钥
+        // 已安装站点必须配置密钥并在会话中解锁。
         boolean lockable = !setupService.activeKey().isEmpty();
-        boolean unlocked = !lockable
-                || Boolean.TRUE.equals(session.getAttribute(SetupService.SESSION_UNLOCKED));
+        boolean unlocked = lockable
+                && Boolean.TRUE.equals(session.getAttribute(SetupService.SESSION_UNLOCKED));
         if (!unlocked && key != null && !key.isBlank()) {
             // 防爆破：密钥尝试按 IP 限流（与 POST /api/setup/unlock 共用计数）
             String clientKey = clientIpResolver.resolve(request);

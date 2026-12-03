@@ -51,8 +51,6 @@
     var proposals = [];
     var currentProposal = null;
     var busy = false;
-    // 演示厂商（type=mock）锁定态：输入框 disabled + 发送按钮置灰 + 提示条可见
-    var demoLocked = false;
     // 非演示厂商下的原始 placeholder（切回真实厂商时要还原）
     var defaultPlaceholder = input ? (input.getAttribute('placeholder') || '') : '';
 
@@ -72,7 +70,7 @@
         bubble.className = 'ai-agent-message ai-agent-message-' + role;
         var label = document.createElement('div');
         label.className = 'ai-agent-message-role';
-        label.textContent = role === 'assistant' ? 'AI' : (msg('you'));
+        label.textContent = role === 'assistant' ? 'AI' : msg(role === 'user' ? 'you' : 'kind-notice');
         var body = document.createElement('div');
         body.className = 'ai-agent-message-body';
         if (html) {
@@ -119,8 +117,8 @@
 
     function setBusy(value) {
         busy = value;
-        // 忙闲切换后演示锁仍要生效（演示厂商下发送按钮始终保持禁用）
-        sendButton.disabled = value || demoLocked;
+        sendButton.disabled = value;
+        providerSelect.disabled = value;
         applyButton.disabled = value;
         regenerateButton.disabled = value;
         discardButton.disabled = value;
@@ -129,33 +127,13 @@
         }
     }
 
-    /** 忙闲 + 演示锁合并后的发送按钮状态（setBusy 之外的状态变化走这里）。 */
-    function syncSendButton() {
-        sendButton.disabled = busy || demoLocked;
-    }
-
-    /** 当前选中的厂商是不是演示厂商（回复是固定示例，不是真实 AI）。 */
     function isDemoProvider() {
         return !!providerSelect && demoProviders.indexOf(providerSelect.value) !== -1;
     }
 
-    /**
-     * 演示厂商锁定：**锁住提示词输入**，免得用户以为这是免费 API、写一大堆内容只拿到固定示例。
-     * 用 disabled（可以连焦点与 Ctrl+Enter 一起禁掉；textarea 不参与表单提交，页面也没有表单提交）。
-     * 选中非演示厂商（切换回真实厂商）时全部还原。
-     */
-    function applyDemoLock() {
-        demoLocked = isDemoProvider();
-        if (input) {
-            input.disabled = demoLocked;
-            input.placeholder = demoLocked
-                ? (msg('demo-lock-placeholder') || defaultPlaceholder)
-                : defaultPlaceholder;
-        }
-        if (demoNotice) {
-            demoNotice.hidden = !demoLocked;
-        }
-        syncSendButton();
+    function updateDemoNotice() {
+        input.placeholder = isDemoProvider() ? msg('demo-placeholder') : defaultPlaceholder;
+        demoNotice.hidden = !isDemoProvider();
     }
 
     function showSourceStatus(text, success) {
@@ -186,6 +164,8 @@
             return;
         }
         listBox.hidden = false;
+        applyAllButton.textContent = msg(proposals.every(function (item) { return item.demo; })
+            ? 'demo-apply-all' : 'apply-all');
         var keep = keepId && proposalById(keepId) ? keepId : proposals[0].id;
         listItems.innerHTML = '';
         proposals.forEach(function (proposal, index) {
@@ -207,7 +187,7 @@
             var apply = document.createElement('button');
             apply.type = 'button';
             apply.className = 'wiki-button ai-agent-proposal-item-apply';
-            apply.textContent = msg('apply-this');
+            apply.textContent = msg(proposal.demo ? 'demo-apply' : 'apply-this');
             item.appendChild(title);
             item.appendChild(meta);
             if (proposal.conflict) {
@@ -242,6 +222,8 @@
         }
         panel.hidden = false;
         panelTitle.textContent = proposal.title;
+        applyButton.textContent = msg(proposal.demo ? 'demo-apply' : 'apply');
+        document.getElementById('ai-agent-save-hint').textContent = msg(proposal.demo ? 'demo-notice' : 'save-hint');
         var parts = [];
         parts.push(proposal.creating ? (msg('new')) : (msg('edit')));
         parts.push('· ' + (msg('base')) + ' ' + (proposal.baseRevisionId == null ? '—' : proposal.baseRevisionId));
@@ -251,6 +233,7 @@
             parts.push('· ' + (msg('proposal-missing'))
                 .replace('{0}', proposal.missingTemplates.join(msg('list-separator'))));
         }
+        panelMeta.hidden = !!proposal.demo;
         panelMeta.textContent = parts.join(' ');
         conflictBox.hidden = !proposal.conflict;
         if (proposal.conflict) {
@@ -333,12 +316,6 @@
         if (busy || !text) {
             return;
         }
-        // 兜底：绕开界面（例如直接调用本函数）也不能把内容发给演示厂商——它只会回固定示例
-        if (isDemoProvider()) {
-            applyDemoLock();
-            showStatus(msg('demo-lock-notice') || '', false);
-            return;
-        }
         clearStatus();
         addMessage('user', text);
         var pending = addMessage('assistant', msg('thinking'));
@@ -376,24 +353,31 @@
     }
 
     sendButton.addEventListener('click', function () {
-        // 演示厂商：按钮本来就是置灰的（这里再挡一次），也不清空用户已经写下的内容
-        if (isDemoProvider()) {
-            return;
+        if (!busy && input.value.trim()) {
+            chat(input.value.trim());
+            input.value = '';
         }
-        chat(input.value.trim());
-        input.value = '';
     });
 
-    // 切换厂商：进入演示厂商立刻锁住输入，切回真实厂商立刻还原
     if (providerSelect) {
-        providerSelect.addEventListener('change', applyDemoLock);
+        providerSelect.addEventListener('change', function () {
+            session = '';
+            messages.innerHTML = '';
+            stepList.innerHTML = '';
+            stepCount.textContent = '';
+            renderProposals([], '');
+            clearStatus();
+            updateDemoNotice();
+        });
     }
 
     input.addEventListener('keydown', function (event) {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
-            chat(input.value.trim());
-            input.value = '';
+            if (!busy && input.value.trim()) {
+                chat(input.value.trim());
+                input.value = '';
+            }
         }
     });
 
@@ -458,7 +442,7 @@
             setBusy(false);
             var data = (result && result.data) || {};
             if (result && result.code === 200 && data.ok) {
-                showStatus((msg('applied')).replace('{0}', data.title), true);
+                showStatus(data.demo ? data.message : msg('applied').replace('{0}', data.title), true);
                 addMessage('system', data.message || '');
                 renderProposals(data.remaining || proposals.filter(function (item) {
                     return item.id !== proposal.id;
@@ -488,7 +472,8 @@
         if (busy || !proposals.length) {
             return;
         }
-        var confirmText = (msg('apply-all-confirm'))
+        var confirmText = msg(proposals.every(function (item) { return item.demo; })
+            ? 'demo-apply-all-confirm' : 'apply-all-confirm')
             .replace('{0}', proposals.length);
         if (confirmText && !window.confirm(confirmText)) {
             return;
@@ -578,8 +563,7 @@
                     });
                     if (known) {
                         providerSelect.value = data.provider;
-                        // 恢复出来的厂商可能是演示厂商：锁状态要跟着变
-                        applyDemoLock();
+                        updateDemoNotice();
                     }
                 }
                 (data.messages || []).forEach(function (message) {
@@ -599,8 +583,6 @@
             });
     }
 
-    // 页面加载后先按当前选中的厂商判定一次：目录里只有演示厂商（没配任何密钥的普通用户）时
-    // 打开页面就是锁定态；有真实厂商且默认选中它时不会锁。
-    applyDemoLock();
+    updateDemoNotice();
     restore();
 })();

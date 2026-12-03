@@ -1,5 +1,7 @@
 package cc.thonly.wikikernel.mixin.agent;
 
+import cc.thonly.wikikernel.common.plugin.PluginJarSelection;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -85,7 +87,8 @@ final class MixinPluginScanner {
         List<Path> loaderJars = new ArrayList<>();
         List<Path> resourceJars = new ArrayList<>();
 
-        for (Path sourceJar : sourceJars) {
+        for (Path sourceJar : PluginJarSelection.latest(sourceJars,
+                message -> System.out.println("[WikiKernel/Mixin] " + message))) {
             String fallbackId = stripJarSuffix(sourceJar.getFileName().toString());
             String pluginId = fallbackId;
             List<String> declaredConfigs = List.of();

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body><div th:fragment="content"><form class="wiki-form site-settings-form" method="post"><input type="hidden" name="settings-section" value="site"/>        <fieldset class="setup-group">
+            <legend th:text="#{setup.group.site}">站点信息</legend>
+            <div class="form-field form-field-inline">
+                <label for="settings-site-name" th:text="#{settings.siteName}">站点名称</label>
+                <input type="text" id="settings-site-name" name="siteName" maxlength="128"
+                       th:value="${siteNameValue}" placeholder="WikiKernel"/>
+            </div>
+            <div class="wiki-hint" th:text="#{settings.siteNameHint}">
+                显示在浏览器标题栏（「页面名 - 站点名称」）、页眉图标提示、页脚、搜索框占位符、邮件主题与 API 的 sitename 等；留空 = 默认 WikiKernel。
+            </div>
+            <div class="form-field form-field-inline">
+                <label for="settings-favicon" th:text="#{settings.favicon}">站点图标（favicon）</label>
+                <input type="text" id="settings-favicon" name="favicon" maxlength="1024"
+                       th:value="${faviconValue}" placeholder="/img/wiki-logo.svg"/>
+            </div>
+            <div class="wiki-hint" th:text="#{settings.faviconHint}">
+                填写站内路径（如 /files/图标.png）或 http(s) 图片 URL；留空 = 内置 wiki-logo.svg。
+                浏览器默认请求的 /favicon.ico 也会使用同一配置。
+            </div>
+            <div class="form-field form-field-inline">
+                <label>
+                    <input type="checkbox" name="noReferrer" value="1"
+                           th:checked="${noReferrerEnabled}"/>
+                    <span th:text="#{settings.noReferrer}">输出 no-referrer Referrer 策略</span>
+                </label>
+            </div>
+            <div class="wiki-hint" th:text="#{settings.noReferrerHint}">
+                开启后所有页面输出 &lt;meta name="referrer" content="no-referrer"&gt;，链接跳转时不发送 Referrer。
+            </div>
+            <div class="form-field">
+                <label for="settings-robots" th:text="#{settings.robots}">robots.txt 内容</label>
+                <textarea id="settings-robots" name="robots" rows="8"
+                          th:text="${robotsValue}"
+                          th:placeholder="#{settings.robotsPlaceholder}"></textarea>
+            </div>
+            <div class="wiki-hint" th:text="#{settings.robotsHint}">
+                留空 = 使用内置规则（允许所有爬虫）。也可以在这里配置 Sitemap、Disallow 等；保存后立即生效。
+            </div>
+        </fieldset><div class="form-actions"><button class="wiki-button" type="submit" th:text="#{settings.save}"></button><p class="form-message" role="status" hidden></p></div></form></div></body></html>

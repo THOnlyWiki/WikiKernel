@@ -21,7 +21,7 @@
 .ai-agent-chat {
     border: 1px solid var(--wiki-border);
     border-radius: 2px;
-    background: #ffffff;
+    background: var(--wiki-bg, #ffffff);
 }
 
 .ai-agent-messages {
@@ -56,8 +56,8 @@
 }
 
 .ai-agent-message-user .ai-agent-message-body {
-    border-color: #a3d3ff;
-    background: #eaf3ff;
+    border-color: var(--wiki-accent, #36c);
+    background: color-mix(in srgb, var(--wiki-accent, #36c) 10%, var(--wiki-bg, #fff));
 }
 
 .ai-agent-message-system .ai-agent-message-body {
@@ -82,17 +82,16 @@
     margin-top: 0.5em;
 }
 
-/* 演示厂商（#ai-agent-root[data-demo-providers]，选中时输入被锁住）：
-   提示条用 core 的警告色变量（浅黄底 + 左侧强调边），比 .form-message 的报错红更轻 */
+/* 演示厂商（#ai-agent-root[data-demo-providers]，选中时显示体验提示）：
+   提示条与输入区一起展示，让用户了解体验流程。 */
 #ai-agent-demo-notice {
     max-width: none;
     margin: 0 0 0.6em;
     padding: 0.45em 0.75em;
-    border: 1px solid var(--wiki-warning-border);
-    border-left-width: 4px;
+    border: 1px solid var(--wiki-border-light);
     border-radius: 2px;
-    background: var(--wiki-warning-bg);
-    color: var(--wiki-warning);
+    background: var(--wiki-subtle);
+    color: var(--wiki-text-muted);
 }
 
 /* 执行过程：明显的折叠块（三角图标 + 手型光标 + 悬停高亮 + 步数） */
@@ -261,7 +260,7 @@
     margin-top: 0.8em;
     border: 1px solid var(--wiki-border-light);
     border-radius: 2px;
-    background: #ffffff;
+    background: var(--wiki-bg, #ffffff);
 }
 
 .ai-agent-proposal-list-head {
@@ -299,11 +298,11 @@
 }
 
 .ai-agent-proposal-item:hover {
-    background: #eaf3ff;
+    background: var(--wiki-subtle);
 }
 
 .ai-agent-proposal-item.selected {
-    background: #eaf3ff;
+    background: color-mix(in srgb, var(--wiki-accent, #36c) 10%, var(--wiki-bg, #fff));
     box-shadow: inset 3px 0 0 #36c;
 }
 
@@ -334,7 +333,7 @@
     padding: 0.8em 1em 1em;
     border: 1px solid #a3d3ff;
     border-radius: 2px;
-    background: #ffffff;
+    background: var(--wiki-bg, #ffffff);
 }
 
 .ai-agent-tabs {
@@ -348,15 +347,15 @@
     border: 1px solid var(--wiki-border, #a2a9b1);
     border-bottom: none;
     border-radius: 2px 2px 0 0;
-    background: #f8f9fa;
-    color: #202122;
+    background: var(--wiki-subtle);
+    color: var(--wiki-text, #202122);
     font: inherit;
     line-height: 1.4;
     cursor: pointer;
 }
 
 .ai-agent-tab:hover {
-    background: #eaecf0;
+    background: var(--wiki-subtle);
 }
 
 .ai-agent-tab:focus-visible {
@@ -366,8 +365,8 @@
 
 .ai-agent-tab.selected {
     border-color: #36c;
-    background: #ffffff;
-    color: #202122;
+    background: var(--wiki-bg, #ffffff);
+    color: var(--wiki-text, #202122);
     font-weight: bold;
 }
 
@@ -377,7 +376,7 @@
     padding: 0.7em 0.9em;
     border: 1px solid var(--wiki-border-light);
     border-radius: 0 2px 2px 2px;
-    background: #ffffff;
+    background: var(--wiki-bg, #ffffff);
 }
 
 .ai-agent-panel .diff {
@@ -411,7 +410,7 @@
     margin: 0 0 0.35em;
     border: 1px solid var(--wiki-border-light);
     border-radius: 2px;
-    background: #ffffff;
+    background: var(--wiki-bg, #ffffff);
 }
 
 .ai-key-row > summary {
@@ -532,3 +531,19 @@
     margin-top: 0.5em;
 }
 
+
+/* 对话与草稿在窄屏下换行，正文输入框保持在容器内。 */
+.ai-agent-page .ai-agent-toolbar select {
+    max-width: 100%;
+    min-width: 0;
+}
+.ai-agent-page .ai-agent-input textarea {
+    box-sizing: border-box;
+}
+.ai-agent-page .ai-agent-tabs {
+    flex-wrap: wrap;
+}
+.ai-agent-page .ai-agent-submit input[type="text"] {
+    min-width: 0;
+    max-width: 100%;
+}

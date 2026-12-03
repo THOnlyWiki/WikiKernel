@@ -66,21 +66,22 @@
                       data-msg-no-old-version=#{aiAgent.noOldVersion},
                       data-msg-list-separator=#{aiAgent.listSeparator},
                       data-msg-label-separator=#{aiAgent.labelSeparator},
-                      data-msg-demo-lock-notice=#{aiAgent.demoLockNotice},
-                      data-msg-demo-lock-placeholder=#{aiAgent.demoLockPlaceholder},
+                      data-msg-demo-notice=#{aiAgent.demoNotice},
+                      data-msg-demo-placeholder=#{aiAgent.demoPlaceholder},
+                      data-msg-demo-apply=#{aiAgent.demoApply},
+                      data-msg-demo-apply-all=#{aiAgent.demoApplyAll},
+                      data-msg-demo-apply-all-confirm=#{aiAgent.demoApplyAllConfirm},
+                      data-msg-apply=#{aiAgent.apply},
+                      data-msg-apply-all=#{aiAgent.applyAll},
+                      data-msg-save-hint=#{aiAgent.selfReviewHint},
                       data-msg-you=#{aiAgent.you}">
             <div class="ai-agent-toolbar">
                 <label for="ai-agent-provider" th:text="#{aiAgent.provider}">AI 厂商</label>
                 <select id="ai-agent-provider">
                     <option th:each="provider : ${providers}" th:value="${provider.id}"
                             th:selected="${provider.id == defaultProvider}"
-                            th:text="#{aiAgent.providerOption(${provider.label}, ${provider.model}, ${provider.sourceLabel})}">deepseek · deepseek-chat（我的密钥）</option>
+                            th:text="${provider.demo} ? ${provider.label} : #{aiAgent.providerOption(${provider.label}, ${provider.model}, ${provider.sourceLabel})}">deepseek · deepseek-chat（我的密钥）</option>
                 </select>
-                <span class="wiki-hint"
-                      th:text="${maxStepsUnlimited} ? #{aiAgent.maxStepsUnlimited} : #{aiAgent.maxStepsHint(${maxSteps})}">一次对话最多 12 轮工具调用</span>
-                <span class="wiki-hint" th:text="#{aiAgent.selfReviewHintShort}">
-                    AI 只起草：确认前请核对（可以直接改正文），确认后以你的名义直接保存。
-                </span>
                 <span class="wiki-hint">
                     <a th:href="${preferencesUrl + '#ai'}" th:text="#{aiAgent.keysHint}">填自己的密钥</a>
                 </span>
@@ -93,9 +94,9 @@
                 </div>
                 <p id="ai-agent-status" class="form-message" hidden></p>
                 <div class="ai-agent-input">
-                    <!-- 演示厂商（data-demo-providers）：提示条默认隐藏，选中演示厂商时由 ai-agent.js 显示并锁住输入 -->
-                    <p id="ai-agent-demo-notice" class="form-message" hidden
-                       th:text="#{aiAgent.demoLockNotice}">演示模式（固定回复）：回复是固定示例，不是真实 AI，输入已锁定。</p>
+                    <!-- 演示与真实模型使用相同的输入流程；演示提示由厂商选择控制。 -->
+                    <p id="ai-agent-demo-notice" class="wiki-hint" hidden
+                       th:text="#{aiAgent.demoNotice}">可以自由输入，接下来会展示固定示例；确认后也不会修改站点内容。</p>
                     <textarea id="ai-agent-input" rows="3" th:placeholder="#{aiAgent.inputPlaceholder}"></textarea>
                     <div class="ai-agent-input-actions">
                         <button type="button" id="ai-agent-send" class="wiki-button" th:text="#{aiAgent.send}">发送</button>
@@ -163,20 +164,18 @@
                             th:text="#{aiAgent.regenerate}">让 AI 重新生成</button>
                     <button type="button" id="ai-agent-discard" class="wiki-button" th:text="#{aiAgent.discard}">放弃</button>
                 </div>
-                <p class="wiki-hint" th:text="#{aiAgent.selfReviewHint}">
+                <p id="ai-agent-save-hint" class="wiki-hint" th:text="#{aiAgent.selfReviewHint}">
                     确认后以你的名义直接保存（AI 的内容由你负责核对；会带隐藏的 AI 水印）。
                 </p>
             </div>
 
             <h2 th:text="#{aiAgent.howtoTitle}">使用说明</h2>
-            <ul class="ai-agent-howto">
+            <ol class="ai-agent-howto">
                 <li th:text="#{aiAgent.howtoRead}">代理可以 read 词条、search 搜索、list 列举（含模板/模块命名空间）、info 看模板与分类、history 看历史。</li>
                 <li th:text="#{aiAgent.howtoConfirm}">代理只能 propose（生成提案）：你必须看到预览与差异并点「确认提交」，编辑才落库。</li>
                 <li th:text="#{aiAgent.howtoMultiPage}">一次会话可以改多个页面（例如正文 + 它引用的模板）：提案会在上方列成列表，可以逐个确认，也可以一键全部提交；引用了不存在的模板时代理会被告知一并创建，没覆盖的会标「缺模板」。</li>
-                <li th:text="#{aiAgent.howtoWatermark}">AI 协助的版本会带一枚隐藏水印（词条底部不可见元素，阅读不受影响）。</li>
-                <li th:text="#{aiAgent.howtoConcurrency}">代理读取过页面后会记住版本号：期间若有他人提交，确认时会被拒绝并提示重新生成。</li>
                 <li th:text="#{aiAgent.howtoConfig}">厂商密钥在网页上填：参数设置 → AI 代理（我的密钥）；站点共用密钥由管理员在 特殊:AI代理?keys=1 里填。也可以写在 LocalSettings.yaml 的 wikikernel.ai.providers 里。</li>
-            </ul>
+            </ol>
         </div>
     </th:block>
 </section>

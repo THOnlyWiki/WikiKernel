@@ -71,7 +71,7 @@ public class OpenAiProvider implements AiProvider {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("messages", messages.stream()
-                .map(message -> Map.of("role", message.role(), "content", message.content()))
+                .map(message -> Map.of("role", message.role(), "content", content(message)))
                 .toList());
         if (temperature != null) {
             body.put("temperature", temperature);
@@ -97,5 +97,13 @@ public class OpenAiProvider implements AiProvider {
             trimmed = trimmed.substring(0, trimmed.length() - 1);
         }
         return trimmed;
+    }
+
+    private static Object content(AiMessage message) {
+        if (message.images().isEmpty()) return message.content();
+        var parts = new java.util.ArrayList<Map<String, Object>>();
+        parts.add(Map.of("type", "text", "text", message.content()));
+        message.images().forEach(image -> parts.add(Map.of("type", "image_url", "image_url", Map.of("url", image.dataUrl()))));
+        return parts;
     }
 }

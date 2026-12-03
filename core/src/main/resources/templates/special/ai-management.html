@@ -15,6 +15,7 @@
             <label><span th:text="#{ai.management.apiKey}">API 密钥</span> <input name="apiKey" type="password" autocomplete="new-password"></label>
             <label><span th:text="#{ai.management.proxy}">代理</span> <input name="proxy" th:placeholder="#{ai.management.optional}"></label>
             <label><input name="allowPrivate" type="checkbox" value="true"> <span th:text="#{ai.management.allowPrivate}">允许此配置连接本机或内网服务</span></label>
+            <label><input name="images" type="checkbox" value="true"> <span th:text="#{ai.management.images}"></span></label>
             <button type="submit" th:text="#{ai.management.saveProvider}">保存接口</button>
         </form></details>
         <h2 th:text="#{ai.management.scenes}">使用场景</h2><div data-scenes></div>
@@ -30,6 +31,9 @@
             <label><span th:text="#{ai.management.concurrency}">同时运行的请求数</span><input name="concurrency" type="number" min="1" max="4" required></label>
             <label><span th:text="#{ai.management.dailyCalls}">每天最多请求数（UTC 日界）</span><input name="dailyCalls" type="number" min="1" max="10000" required></label>
             <label><span th:text="#{ai.management.timeout}">单次请求超时（秒）</span><input name="timeout" type="number" min="5" max="300" required></label>
+            <label><span th:text="#{ai.management.userConcurrency}"></span><input name="userConcurrency" type="number" min="1" max="4" required></label>
+            <label><span th:text="#{ai.management.userMinute}"></span><input name="userMinute" type="number" min="1" max="60" required></label>
+            <label><span th:text="#{ai.management.userDaily}"></span><input name="userDaily" type="number" min="1" max="10000" required></label>
             <button type="submit" th:text="#{ai.management.saveLimits}">保存限额</button>
         </form>
         <h2 th:text="#{ai.management.calls}">最近调用</h2><div data-calls></div>
@@ -46,6 +50,8 @@
             replaceKey: /*[[#{ai.management.replaceKey}]]*/ '',
             proxy: /*[[#{ai.management.proxy}]]*/ '',
             allowPrivate: /*[[#{ai.management.allowPrivate}]]*/ '',
+            images: /*[[#{ai.management.images}]]*/ '',
+            sceneImages: /*[[#{ai.management.sceneImages}]]*/ '',
             clearCredentials: /*[[#{ai.management.clearCredentials}]]*/ '',
             save: /*[[#{ai.management.save}]]*/ '',
             activity: /*[[#{ai.management.activity}]]*/ '',
@@ -59,5 +65,5 @@
             saved: /*[[#{ai.management.saved}]]*/ ''
         };
     </script>
-    <script defer src="/js/ai-management.js?v=2"></script>
+    <script defer src="/js/ai-management.js?v=3"></script>
 </section></body></html>

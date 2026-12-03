@@ -10,6 +10,13 @@ dependencies {
     // MixinExtras 本体，以及它编译时使用的 Commons Lang3（POM 未传递依赖，需要显式打入 agent）
     implementation "io.github.llamalad7:mixinextras-common:${mixinExtrasVersion}"
     implementation "org.apache.commons:commons-lang3:${commonsLangVersion}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.11.4'
+}
+
+// 启动期尚未装载 common jar，只编译同一份仅依赖 JDK 的版本选择源码。
+tasks.named('compileJava') {
+    source rootProject.file('common/src/main/java/cc/thonly/wikikernel/common/plugin/PluginJarSelection.java')
 }
 
 java {

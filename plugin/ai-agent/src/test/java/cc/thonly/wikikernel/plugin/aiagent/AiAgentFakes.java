@@ -103,6 +103,12 @@ public final class AiAgentFakes {
             siteConfig.values.put(AiAgentSupport.ENABLED_KEY, "true");
         }
 
+        /** 用离线剧本代替真实 HTTP 模型，保留真实模型的提交流程测试。 */
+        public void useScriptedProvider() {
+            aiConfig.userEntries.put("deepseek", new AiConfig.Entry("deepseek", "offline-test", "", "", ""));
+            aiConfig.settings = new AiConfig.Settings("deepseek", false, 0, 180, "", 4000, 120, 200, 60);
+        }
+
         // ==================== 便捷方法 ====================
 
         public Viewer user(String name, String... groups) {

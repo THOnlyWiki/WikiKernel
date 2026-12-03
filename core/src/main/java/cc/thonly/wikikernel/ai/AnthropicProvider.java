@@ -69,7 +69,7 @@ public class AnthropicProvider implements AiProvider {
     @Override
     public String complete(List<AiMessage> messages) {
         StringBuilder system = new StringBuilder();
-        List<Map<String, String>> chat = new ArrayList<>();
+        List<Map<String, Object>> chat = new ArrayList<>();
         for (AiMessage message : messages) {
             if (AiMessage.SYSTEM.equals(message.role())) {
                 if (!system.isEmpty()) {
@@ -77,7 +77,11 @@ public class AnthropicProvider implements AiProvider {
                 }
                 system.append(message.content());
             } else {
-                chat.add(Map.of("role", message.role(), "content", message.content()));
+                var blocks = new ArrayList<Map<String, Object>>();
+                if (!message.content().isEmpty()) blocks.add(Map.of("type", "text", "text", message.content()));
+                message.images().forEach(image -> blocks.add(Map.of("type", "image", "source",
+                        Map.of("type", "base64", "media_type", image.mediaType(), "data", image.data()))));
+                chat.add(Map.of("role", message.role(), "content", blocks));
             }
         }
         Map<String, Object> body = new LinkedHashMap<>();

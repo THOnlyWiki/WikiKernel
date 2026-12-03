@@ -1,5 +1,7 @@
 package cc.thonly.wikikernel.controller;
 
+import cc.thonly.wikikernel.WikiKernelInfo;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,7 +28,7 @@ class VersionPageTest {
                 .andExpect(content().string(containsString("已安装的软件")))
                 .andExpect(content().string(containsString("<a href=\"https://github.com/THOnlyWiki/WikiKernel\">WikiKernel</a>")))
                 .andExpect(content().string(containsString("<a href=\"https://github.com/THOnlyWiki/WikiKernel\">项目仓库</a>")))
-                .andExpect(content().string(containsString("版本 1.0.0")))
+                .andExpect(content().string(containsString("版本 " + WikiKernelInfo.VERSION)))
                 .andExpect(content().string(containsString("Spring Boot")))
                 .andExpect(content().string(containsString("Java")))
                 .andExpect(content().string(containsString("数据库")))

@@ -1,16 +1,24 @@
 package cc.thonly.wikikernel.plugin;
 
+import cc.thonly.wikikernel.common.plugin.PluginJarSelection;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assumptions;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Comparator;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Properties;
+import java.util.jar.JarFile;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -19,7 +27,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * 插件**运行时装载**回归测试：用根目录 {@code plugins/} 里的真实插件 jar 启动一次应用，
- * 断言每一个 jar 都成功启动（{@code PluginManager.loadedPlugins()} 数量与 jar 数量一致）；
+ * 断言每个插件 ID 都成功启动（同 ID 的多个版本只启动一个）；
  * 并验证**运行时副本与动态装卸**：加载的是 {@code run/.plugins} 下的内容哈希副本，
  * 源 jar 不被锁定（运行中可改名 / 删除），{@code POST /api/plugins/reload} 等效的
  * {@link PluginManager#reload()} 能自动卸载 / 重新启动插件。
@@ -56,8 +64,22 @@ class PluginRuntimeLoadTest {
                 .map(plugin -> plugin.descriptor().id())
                 .sorted()
                 .toList();
-        assertEquals(jars.size(), loaded.size(),
-                "有插件启动失败：jar " + jars.size() + " 个，成功启动 " + loaded.size() + " 个 → " + loaded);
+        Map<String, String> expected = new LinkedHashMap<>();
+        for (Path path : jars) {
+            try (var jar = new JarFile(path.toFile());
+                 var reader = new InputStreamReader(jar.getInputStream(
+                         jar.getJarEntry("META-INF/wiki-plugin.properties")), StandardCharsets.UTF_8)) {
+                Properties descriptor = new Properties();
+                descriptor.load(reader);
+                expected.merge(descriptor.getProperty("plugin.id").trim(),
+                        descriptor.getProperty("plugin.version", "0.0.0").trim(),
+                        (left, right) -> PluginJarSelection.compareVersions(left, right) >= 0 ? left : right);
+            }
+        }
+        assertEquals(expected.keySet().stream().sorted().toList(), loaded,
+                "有插件启动失败或同 ID 重复启动：源 jar " + jars.size() + " 个 → " + loaded);
+        expected.forEach((id, version) -> assertEquals(version,
+                pluginManager.find(id).orElseThrow().descriptor().version(), id + " 必须加载最高版本"));
         assertTrue(loaded.contains("comments") && loaded.contains("gadgets") && loaded.contains("social-profile")
                         && loaded.contains("moderation") && loaded.contains("abuse-filter"),
                 "第一批治理类插件都应成功启动：" + loaded);

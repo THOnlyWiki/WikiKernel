@@ -86,11 +86,13 @@ public class GeminiProvider implements AiProvider {
             if (last != null && role.equals(last.get("role"))) {
                 // 角色交替：把连续的同角色消息合并
                 @SuppressWarnings("unchecked")
-                List<Map<String, String>> parts = (List<Map<String, String>>) last.get("parts");
+                List<Map<String, Object>> parts = (List<Map<String, Object>>) last.get("parts");
                 parts.add(Map.of("text", message.content()));
+                message.images().forEach(image -> parts.add(Map.of("inlineData", Map.of("mimeType", image.mediaType(), "data", image.data()))));
             } else {
-                List<Map<String, String>> parts = new ArrayList<>();
+                List<Map<String, Object>> parts = new ArrayList<>();
                 parts.add(Map.of("text", message.content()));
+                message.images().forEach(image -> parts.add(Map.of("inlineData", Map.of("mimeType", image.mediaType(), "data", image.data()))));
                 Map<String, Object> entry = new LinkedHashMap<>();
                 entry.put("role", role);
                 entry.put("parts", parts);

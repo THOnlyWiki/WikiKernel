@@ -48,14 +48,28 @@ public class CoreAiTasks implements AiTasks {
 
     @Override
     public String complete(String scene, Viewer actor, String system, String input) {
+        return complete(scene, actor, system, input, List.of());
+    }
+
+    @Override
+    public boolean supportsImages(String scene) {
+        try {
+            return settings.getBoolean("ai.scene." + scene + ".images", false)
+                    && settings.getBoolean("ai.provider." + selection(scene).vendorId() + ".images", false);
+        } catch (IllegalArgumentException exception) { return false; }
+    }
+
+    @Override
+    public String complete(String scene, Viewer actor, String system, String input, List<AiImage> images) {
         if (!allowed(scene, actor)) {
             throw new IllegalArgumentException("你没有使用这个 AI 场景的权限。");
         }
         if (input == null || input.length() > 120000) throw new IllegalArgumentException("输入内容过长。");
         var selected = selection(scene);
+        if (!images.isEmpty() && !supportsImages(scene)) throw new IllegalArgumentException("当前场景或模型未启用图片输入。");
         long started = System.nanoTime();
         try {
-            return selected.provider().complete(List.of(AiMessage.system(system), AiMessage.user(input)));
+            return selected.provider().complete(List.of(AiMessage.system(system), new AiMessage(AiMessage.USER, input, images)));
         } finally {
             logs.record("ai", actor.id(), "特殊:AI管理", scene + " / " + selected.vendorId() + " / "
                     + selected.model() + " / " + ((System.nanoTime() - started) / 1000000) + "ms");

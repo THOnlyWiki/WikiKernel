@@ -39,6 +39,16 @@ public class WidgetRenderer {
     private final SiteConfig siteConfig;
     private final MessageSource messageSource;
     private final List<String> prefixes;
+    private cc.thonly.wikikernel.common.service.AccessCheck access;
+    private cc.thonly.wikikernel.common.service.CurrentUser currentUser;
+
+    public WidgetRenderer(WikiPageStore pages, SiteConfig config, MessageSource messages,
+            List<String> prefixes, cc.thonly.wikikernel.common.service.AccessCheck access,
+            cc.thonly.wikikernel.common.service.CurrentUser currentUser) {
+        this(pages, config, messages, prefixes);
+        this.access = access;
+        this.currentUser = currentUser;
+    }
 
     public WidgetRenderer(WikiPageStore pages, SiteConfig siteConfig, MessageSource messageSource,
                           List<String> prefixes) {
@@ -68,7 +78,7 @@ public class WidgetRenderer {
             return error("widget.error.disabled");
         }
         Optional<PageSnapshot> page = resolve(widgetName);
-        if (page.isEmpty()) {
+        if (page.isEmpty() || (access != null && !access.canRead(page.get().title(), currentUser.viewer()))) {
             return error("widget.error.notfound", widgetName);
         }
         String content = pages.content(page.get().id()).orElse("");
@@ -84,10 +94,10 @@ public class WidgetRenderer {
     /** 名称 → 页面：已带命名空间前缀按原样查，否则依次尝试配置的前缀（微件: / Widget:）。 */
     private Optional<PageSnapshot> resolve(String name) {
         if (name.indexOf(':') >= 0) {
-            Optional<PageSnapshot> direct = pages.visibleByTitle(name);
-            if (direct.isPresent()) {
-                return direct;
+            if (prefixes.stream().noneMatch(name::startsWith)) {
+                return Optional.empty();
             }
+            return pages.visibleByTitle(name);
         }
         for (String prefix : prefixes) {
             Optional<PageSnapshot> page = pages.visibleByTitle(prefix + name);

@@ -39,6 +39,9 @@
                 }
             });
         });
+        if (window.mw && window.mw.hook) {
+            window.mw.hook('wikipage.content').fire(window.jQuery ? window.jQuery(target) : target);
+        }
     }
 
     function showError(target, text) {

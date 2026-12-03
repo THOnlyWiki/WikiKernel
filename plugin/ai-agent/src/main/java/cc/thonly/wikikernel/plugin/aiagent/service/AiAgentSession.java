@@ -38,6 +38,15 @@ public class AiAgentSession {
     private volatile LocalDateTime lastUsedAt = LocalDateTime.now();
     private volatile String providerId = "";
     private volatile String model = "";
+    private boolean demo;
+
+    public boolean demo() {
+        return demo;
+    }
+
+    public void demo(boolean demo) {
+        this.demo = demo;
+    }
 
     public AiAgentSession(String id, Long userId) {
         this.id = id;

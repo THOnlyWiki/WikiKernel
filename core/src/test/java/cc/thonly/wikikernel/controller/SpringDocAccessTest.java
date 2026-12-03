@@ -93,6 +93,7 @@ class SpringDocAccessTest {
         WikiUser admin = users.createUser("接口文档管理" + System.nanoTime(), "secret123", "");
         WikiUser reader = users.createUser("接口文档读者" + System.nanoTime(), "secret123", "");
         permissions.grant(admin.getId(), PermissionService.GROUP_ADMIN, null);
+        permissions.grant(admin.getId(), PermissionService.GROUP_BUREAUCRAT, null);
         MockHttpSession adminSession = sessionOf(admin);
         MockHttpSession readerSession = sessionOf(reader);
 
@@ -104,7 +105,7 @@ class SpringDocAccessTest {
                             .param("action", "read").param("groups", PermissionService.GROUP_ADMIN,
                                     PermissionService.GROUP_PAGE_ADMIN))
                     .andExpect(jsonPath("$.code").value(200));
-            String html = mvc.perform(get("/wiki/{title}", "特殊:权限配置").session(adminSession))
+            String html = mvc.perform(get("/wiki/{title}", "特殊:权限配置").param("section", "access").session(adminSession))
                     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
             var form = Jsoup.parse(html).selectFirst("#openapi-access-form");
             assertNotNull(form);

@@ -15,11 +15,33 @@ if (releaseVersion?.isEmpty()) {
 
 allprojects {
     group = 'cc.thonly'
-    version = releaseVersion ?: '1.0.0'
+    version = releaseVersion ?: '1.0.1'
+    // 插件独立迭代，产物文件名与描述文件的 plugin.version 使用同一个版本来源。
+    if (path.startsWith(':plugin:')) {
+        def declaredVersion = findProperty('pluginVersion')
+        // 少量旧插件直接在描述文件里写版本号，仍以它为准，避免跟随 core 改名。
+        def descriptorFile = file('src/main/resources/META-INF/wiki-plugin.properties')
+        if (!declaredVersion && descriptorFile.isFile()) {
+            def descriptor = new Properties()
+            descriptorFile.withReader('UTF-8') { descriptor.load(it) }
+            declaredVersion = descriptor.getProperty('plugin.version')
+            // 旧模板插件未设置属性时，processResources 统一回退到 0.0.1。
+            if (declaredVersion == '${pluginVersion}') declaredVersion = '0.0.1'
+        }
+        version = declaredVersion ?: '1.0.0'
+    }
 }
 
 subprojects {
     plugins.withId('java') {
+        if (project.path.startsWith(':plugin:')) {
+            tasks.named('processResources') {
+                // expand 的外部属性需要显式声明，否则升级版本后可能复用旧描述文件。
+                inputs.property('pluginVersion', project.findProperty('pluginVersion') ?: project.version.toString())
+                inputs.property('pluginName', project.findProperty('pluginName') ?: project.name)
+                inputs.property('pluginDescription', project.findProperty('pluginDescription') ?: '')
+            }
+        }
         java {
             toolchain {
                 languageVersion = JavaLanguageVersion.of(21)

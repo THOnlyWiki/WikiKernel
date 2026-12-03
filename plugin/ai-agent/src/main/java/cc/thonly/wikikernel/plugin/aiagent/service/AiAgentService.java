@@ -189,8 +189,14 @@ public class AiAgentService {
             throw new AiAgentException("aiAgent.emptyMessage");
         }
         AiProviderRegistry.Selection selection = resolveProvider(viewer, providerId);
+        if ("mock".equals(selection.type())) {
+            return demoChat(viewer, sessionId, selection, text);
+        }
         AiProvider provider = selection.provider();
         AiAgentSession session = session(viewer, sessionId);
+        if (session.demo()) {
+            session = session(viewer, "");
+        }
         session.provider(selection.vendorId(), selection.model());
         if (session.messages().isEmpty()) {
             session.messages().add(AiMessage.system(systemPrompt(viewer, provider)));
@@ -259,6 +265,43 @@ public class AiAgentService {
         data.put("proposals", proposalList(session));
         data.put("proposal", latestProposal(session));
         session.say("assistant", finalMessage);
+        return data;
+    }
+
+    private Map<String, Object> demoChat(Viewer viewer, String sessionId,
+                                       AiProviderRegistry.Selection selection, String text) {
+        AiAgentSession session = session(viewer, sessionId);
+        if (!session.demo() && !session.transcript().isEmpty()) {
+            session = session(viewer, "");
+        }
+        session.demo(true);
+        session.provider(selection.vendorId(), selection.model());
+        session.say("user", text);
+        session.step("user", brief(text));
+        String title = message("aiAgent.demoTitle");
+        String before = message("aiAgent.demoBefore");
+        String content = message("aiAgent.demoContent");
+        // 演示只使用固定样稿；标记保存在服务端提案上，切换厂商也不能将它保存。
+        session.proposals().entrySet().removeIf(entry -> entry.getValue().demo());
+        AiProposal proposal = new AiProposal(newId(), title, content, message("aiAgent.demoComment"),
+                null, false, before.length(), wikiText.toHtml(content, title), diffHtml(before, content),
+                LocalDateTime.now(), true);
+        session.proposals().put(proposal.id(), proposal);
+        session.step("tool", message("aiAgent.demoReadStep"));
+        session.step("tool", message("aiAgent.demoDraftStep"));
+        String reply = message("aiAgent.demoReply");
+        session.say("assistant", reply);
+        session.step("final", reply);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("session", session.id());
+        data.put("provider", selection.vendorId());
+        data.put("model", selection.model());
+        data.put("demo", true);
+        data.put("message", reply);
+        data.put("messageHtml", markdownRenderer.render(reply));
+        data.put("steps", session.steps());
+        data.put("proposals", proposalList(session));
+        data.put("proposal", proposalView(session, proposal));
         return data;
     }
 
@@ -352,6 +395,16 @@ public class AiAgentService {
         AiProposal proposal = session.proposals().get(Strings.trimToEmpty(proposalId));
         if (proposal == null) {
             throw new AiAgentException("aiAgent.noProposal");
+        }
+        if (proposal.demo()) {
+            session.proposals().remove(proposal.id());
+            String text = message("aiAgent.demoCompleted");
+            session.step("notice", text);
+            if (!quiet) {
+                session.say("notice", text);
+            }
+            return Map.of("ok", true, "demo", true, "title", proposal.title(),
+                    "message", text, "remaining", proposalList(session));
         }
         AccessAction action = proposal.creating() ? AccessAction.CREATE : AccessAction.EDIT;
         if (!accessCheck.can(action, proposal.title(), viewer)) {
@@ -460,7 +513,10 @@ public class AiAgentService {
                 failed.add(row);
             }
         }
-        String text = message("aiAgent.applyAllDone", applied.size(), failed.size());
+        long demoCount = applied.stream().filter(row -> Boolean.TRUE.equals(row.get("demo"))).count();
+        String text = demoCount == applied.size() && demoCount > 0 && failed.isEmpty()
+                ? message("aiAgent.demoCompleted")
+                : message("aiAgent.applyAllDone", applied.size() - demoCount, failed.size());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("ok", failed.isEmpty());
         data.put("applied", applied);
@@ -955,7 +1011,7 @@ public class AiAgentService {
 
     /** 单个提案的界面数据（含冲突状态与「引用了但没人创建」的模板）。 */
     private Map<String, Object> proposalView(AiAgentSession session, AiProposal proposal) {
-        PageQueryStore.PageDetail current = pageQuery.detail(proposal.title()).orElse(null);
+        PageQueryStore.PageDetail current = proposal.demo() ? null : pageQuery.detail(proposal.title()).orElse(null);
         Long currentRevisionId = current == null ? null : current.latestRevisionId();
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("id", proposal.id());
@@ -963,6 +1019,7 @@ public class AiAgentService {
         row.put("content", proposal.content());
         row.put("comment", proposal.comment());
         row.put("creating", proposal.creating());
+        row.put("demo", proposal.demo());
         row.put("baseRevisionId", proposal.baseRevisionId());
         row.put("currentRevisionId", currentRevisionId);
         row.put("conflict", !Objects.equals(currentRevisionId, proposal.baseRevisionId()));
@@ -970,7 +1027,7 @@ public class AiAgentService {
         row.put("bytes", proposal.content().length());
         row.put("previewHtml", proposal.previewHtml());
         row.put("diffHtml", proposal.diffHtml());
-        row.put("missingTemplates", missingTemplateReferences(proposal, session));
+        row.put("missingTemplates", proposal.demo() ? List.of() : missingTemplateReferences(proposal, session));
         row.put("pendingCount", session.proposals().size());
         return row;
     }

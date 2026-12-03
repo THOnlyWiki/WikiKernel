@@ -41,7 +41,7 @@ class PageCacheMemorySettingsTest {
     void settingsPageOffersThreePresetsWithDefault128AndPersistsAllChoices() throws Exception {
         MockHttpSession admin = session(true);
         assertEquals(128, cache.memorySizeMb());
-        var initial = Jsoup.parse(mvc.perform(get("/wiki/Special:AccessControl").session(admin))
+        var initial = Jsoup.parse(mvc.perform(get("/wiki/Special:AccessControl").param("section", "cache").session(admin))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
         var options = initial.select("select[name=cachePageMemorySizeMb] option");
         assertEquals(List.of("64", "128", "256"), options.eachAttr("value"));
@@ -54,7 +54,7 @@ class PageCacheMemorySettingsTest {
             assertEquals("memory", cache.backendName());
             cache.put("ManualMemory", "<p>cached</p>", 1L);
             assertTrue(cache.get("ManualMemory", 1L).isPresent());
-            var page = Jsoup.parse(mvc.perform(get("/wiki/Special:AccessControl").session(admin))
+            var page = Jsoup.parse(mvc.perform(get("/wiki/Special:AccessControl").param("section", "cache").session(admin))
                     .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8));
             assertEquals("" + size, page.selectFirst("select[name=cachePageMemorySizeMb] option[selected]").val());
         }
@@ -93,7 +93,7 @@ class PageCacheMemorySettingsTest {
         user.setPassword("unused");
         users.insert(user);
         permissions.grantDefault(user.getId());
-        if (admin) permissions.grant(user.getId(), PermissionService.GROUP_ADMIN, null);
+        if (admin) permissions.grant(user.getId(), PermissionService.GROUP_BUREAUCRAT, null);
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(UserSession.ATTRIBUTE, user.toTransferCopy());
         return session;

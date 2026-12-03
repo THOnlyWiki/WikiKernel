@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
 class SidebarServiceTest {
 
     private final WikiPageService wikiPageService = mock(WikiPageService.class);
-    private final SidebarService service = new SidebarService(wikiPageService, new SidebarProperties(), messageSource());
+    private final SidebarService service = new SidebarService(wikiPageService, new SidebarProperties(), messageSource(), org.mockito.Mockito.mock(cc.thonly.wikikernel.service.PermissionService.class));
 
     @BeforeEach
     void useChinese() {

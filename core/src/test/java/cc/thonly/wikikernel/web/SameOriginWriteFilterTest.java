@@ -13,6 +13,20 @@ class SameOriginWriteFilterTest {
     private final SameOriginWriteFilter filter = new SameOriginWriteFilter();
 
     @Test
+    void crossSiteMetadataCannotFallThroughToMissingOrForgedOrigin() throws Exception {
+        for (String origin : new String[]{"", "http://wiki.test"}) {
+            var request = new MockHttpServletRequest("POST", "/api/ai-management/test");
+            request.addHeader("Host", "wiki.test"); request.addHeader("Sec-Fetch-Site", "cross-site");
+            request.addHeader("X-Requested-With", "XMLHttpRequest");
+            if (!origin.isEmpty()) request.addHeader("Origin", origin);
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request, response, (req, res) -> failUnexpected());
+            assertEquals(403, response.getStatus());
+        }
+    }
+    private static void failUnexpected() { throw new AssertionError("Cross-site AI request reached its handler"); }
+
+    @Test
     void rejectsNullAndMissingOriginWhenSessionCookieIsPresent() throws Exception {
         assertEquals(403, status("null", true));
         assertEquals(403, status("", true));

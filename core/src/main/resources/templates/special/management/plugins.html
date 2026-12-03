@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body><div th:fragment="content"><div class="management-plugin-tools">
+<label for="plugin-search" th:text="#{management.pluginSearch}"></label><input id="plugin-search" type="search"/>
+<label for="plugin-filter" th:text="#{management.pluginFilter}"></label><select id="plugin-filter"><option value="all" th:text="#{management.all}"></option><option value="true" th:text="#{settings.on}"></option><option value="false" th:text="#{settings.off}"></option></select></div>
+<div class="management-plugin-list"><a class="management-plugin" th:each="plugin : ${pluginSettings}" th:href="@{/wiki/特殊:权限配置(section='plugins',plugin=${plugin.id})}" th:attr="data-enabled=${plugin.enabled},data-search=${plugin.title + ' ' + plugin.id + ' ' + plugin.description},aria-current=${plugin.id == selectedPlugin ? 'page' : null}"><strong th:text="${plugin.title}"></strong><span th:text="${plugin.enabled} ? #{settings.on} : #{settings.off}"></span></a></div>
+<p id="plugin-empty" hidden th:text="#{management.noPlugins}"></p>
+<form class="wiki-form site-settings-form" method="post" th:if="${!selectedPlugin.isEmpty() and #lists.contains(pluginSettings.![id], selectedPlugin)}"><input type="hidden" name="settings-section" value="plugin"/>            <div class="setup-feature" th:each="section : ${pluginSettings}" th:if="${section.id == selectedPlugin}">
+                <input type="hidden" name="plugin-section" th:value="${section.id}"/>
+                <div class="setup-options-title" th:text="${section.title}">插件设置</div>
+                <div class="wiki-hint" th:if="${section.description != null and !section.description.isEmpty()}"
+                     th:text="${section.description}">说明</div>
+                <div class="form-field" th:each="field : ${section.fields}" th:switch="${field.type}">
+                    <label th:if="${field.type != 'checkbox'}" th:for="${field.inputId}"
+                           th:text="${field.label}">字段</label>
+                    <textarea th:case="'textarea'" th:id="${field.inputId}" th:name="${field.key}" rows="4"
+                              th:text="${field.value}"></textarea>
+                    <select th:case="'select'" th:id="${field.inputId}" th:name="${field.key}">
+                        <option th:each="option : ${field.options}" th:value="${option}"
+                                th:selected="${option == field.value}" th:text="${option}">选项</option>
+                    </select>
+                    <label th:case="'checkbox'" class="form-field-inline" th:for="${field.inputId}">
+                        <input type="checkbox" th:id="${field.inputId}" th:name="${field.key}" value="1"
+                               th:checked="${field.checked}"/>
+                        <span th:text="${field.label}">字段</span>
+                    </label>
+                    <input th:case="*" type="text" th:id="${field.inputId}" th:name="${field.key}"
+                           th:value="${field.value}"/>
+                </div>
+            </div>
+<div class="form-actions"><button class="wiki-button" type="submit" th:text="#{settings.save}"></button><p class="form-message" role="status" hidden></p></div></form><details th:open="${selectedPlugin.isEmpty()}"><summary th:text="#{setup.group.content}"></summary><form class="wiki-form site-settings-form" method="post"><input type="hidden" name="settings-section" value="plugins"/>        <fieldset class="setup-group">
+            <legend th:text="#{setup.group.base}">基础功能</legend>
+                <div class="form-field form-field-inline">
+                    <label>
+                        <input type="checkbox" name="allowOtherUserPageEdit" value="1"
+                               th:checked="${allowOtherUserPageEdit}"/>
+                        <span th:text="#{settings.allowOtherUserPageEdit}">允许编辑其他用户的用户页</span>
+                    </label>
+                </div>
+                <div class="wiki-hint" th:text="#{settings.allowOtherUserPageEditHint}">
+                    用户本人与管理员始终可以编辑；关闭时其他人点「编辑」只能查看源代码。
+                </div>
+                <div class="form-field form-field-inline">
+                    <label>
+                        <input type="checkbox" name="allowAnonymousRecentChanges" value="1"
+                               th:checked="${allowAnonymousRecentChanges}"/>
+                        <span th:text="#{settings.allowAnonymousRecentChanges}">允许未登录查看最近更改</span>
+                    </label>
+                </div>
+                <div class="wiki-hint" th:text="#{settings.allowAnonymousRecentChangesHint}">
+                    关闭后未登录用户访问「特殊:最近更改」只会看到登录提示；已登录用户不受影响。
+                </div>
+
+        </fieldset>        <fieldset class="setup-group">
+            <legend th:text="#{setup.group.content}">内容与编辑器扩展</legend>
+                <div class="form-field form-field-inline">
+                    <label>
+                        <input type="checkbox" name="typescript" value="1"
+                               th:checked="${typescriptFeatureEnabled}"/>
+                        <span th:text="#{settings.typescript}">TypeScript 服务端编译</span>
+                    </label>
+                </div>
+                <div class="wiki-hint" th:text="#{settings.typescriptHint}">
+                    启用后 .ts / .tsx 页面的内容会在服务端用内置 TypeScript 编译器编译（自包含，不依赖主机装 Node）。
+                </div>
+                <div class="setup-feature">
+                    <div class="form-field form-field-inline">
+                        <label>
+                            <input type="checkbox" name="typescriptCompileOnSave" value="1"
+                                   th:checked="${typescriptCompileOnSaveEnabled}"/>
+                            <span th:text="#{settings.typescriptCompileOnSave}">TypeScript 保存时编译</span>
+                        </label>
+                    </div>
+                    <div class="setup-options">
+                        <div class="wiki-hint" th:text="#{settings.typescriptCompileOnSaveHint}">
+                            保存 .ts / .tsx 页面后立刻编译，页面顶部直接显示语法诊断（不会阻止保存）。
+                        </div>
+                        <div class="form-field">
+                            <label for="settings-typescript-max-source"
+                                   th:text="#{settings.typescriptMaxSource}">源码大小上限（KB）</label>
+                            <input type="number" id="settings-typescript-max-source"
+                                   name="typescriptMaxSourceKilobytes" min="-1" step="1"
+                                   th:value="${typescriptMaxSourceKilobytes}"/>
+                            <span class="wiki-hint" th:text="#{settings.typescriptMaxSourceHint}">
+                                超过上限的 .ts / .tsx 源码会被拒绝编译（页面顶部显示诊断）；-1 或 0 表示不限制，留空则用配置文件里的默认值。改完立即生效，不需要重启。
+                            </span>
+                        </div>
+                        <div class="wiki-hint">
+                            <span th:text="#{settings.typescriptCompiler}">编译器</span>：
+                            <strong th:text="${typescriptCompilerAvailable}
+                                    ? ${typescriptCompilerVersion} : '—'">typescript/5.9.3</strong>
+                            <span> · </span>
+                            <span th:text="#{settings.typescriptMaxSource}">源码大小上限（KB）</span>：
+                            <strong th:text="${typescriptMaxSourceText}">256 KB</strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="setup-feature">
+                    <div class="form-field form-field-inline">
+                        <label>
+                            <input type="checkbox" name="codexExample" value="1"
+                                   th:checked="${codexExampleEnabled}"/>
+                            <span th:text="#{settings.codexExample}">Codex 示例页</span>
+                        </label>
+                    </div>
+                    <div class="wiki-hint" th:text="#{settings.codexExampleHint}">
+                        开启后列出「特殊:CodexExample」，展示完整的 Wikimedia Codex 组件和图标；关闭后该页面从特殊页面列表和直接访问中消失。
+                    </div>
+                </div>
+        </fieldset><div class="form-actions"><button class="wiki-button" type="submit" th:text="#{settings.save}"></button><p class="form-message" role="status" hidden></p></div></form></details></div></body></html>

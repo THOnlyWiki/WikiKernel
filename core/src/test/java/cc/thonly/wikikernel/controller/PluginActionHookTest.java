@@ -282,10 +282,12 @@ class PluginActionHookTest {
 
     @Test
     void adminPagesStillRenderWithoutPlugins() throws Exception {
+        WikiUser manager = admin();
+        permissionService.grant(manager.getId(), PermissionService.GROUP_BUREAUCRAT, null);
         // 钩子只影响动作，不影响页面渲染
-        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").session(sessionOf(admin())))
+        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").session(sessionOf(manager)))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"site-settings-form\"")));
+                .andExpect(content().string(containsString("class=\"wiki-form site-settings-form\"")));
     }
 
     // ==================== 工具与测试替身 ====================

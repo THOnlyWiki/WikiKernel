@@ -28,6 +28,7 @@ class AiManagementTest {
     @Autowired cc.thonly.wikikernel.common.service.SiteConfig settings;
     @Autowired cc.thonly.wikikernel.common.ai.AiProviderFactory factory;
     @Autowired AiCoreBootstrap bootstrap;
+    @Autowired cc.thonly.wikikernel.common.ai.AiTasks aiTasks;
 
     private MockHttpSession session(boolean admin) {
         WikiUser user = new WikiUser(); user.setUsername("AI" + System.nanoTime()); user.setPassword("unused"); user.setEmail(""); users.insert(user);
@@ -94,6 +95,7 @@ class AiManagementTest {
 
     @Test
     void networkRequestsShareTheCoreDailyBudgetAndUsageLedger() throws Exception {
+        org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes(); // Trusted internal call, outside HTTP.
         var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/chat/completions", exchange -> {
             exchange.getRequestBody().readAllBytes();
@@ -115,5 +117,98 @@ class AiManagementTest {
             assertEquals(2, row.longValue("output_chars", 0));
             assertEquals(18, row.longValue("input_chars", 0));
         } finally { settings.set("ai.daily-call-limit", "100"); server.stop(0); }
+    }
+
+    @Test
+    void accountQuotasCannotBeBypassedBySwitchingProvidersAndAnonymousRequestsNeverReachUpstream() throws Exception {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            calls.incrementAndGet(); exchange.getRequestBody().readAllBytes();
+            byte[] bytes = "{\"choices\":[{\"message\":{\"content\":\"OK\"}}]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length); exchange.getResponseBody().write(bytes); exchange.close();
+        });
+        server.start(); settings.set("ai.user-minute-limit", "1"); settings.set("ai.user-daily-limit", "100");
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+            var options = new cc.thonly.wikikernel.common.ai.AiProviderConfig("openai", url, "key", "model", "Test", 0.2, 100, "");
+            settings.set("ai.provider.account-a.private", "true"); settings.set("ai.provider.account-b.private", "true");
+            var provider = factory.create("account-a", options); var other = factory.create("account-b", options);
+            var input = List.of(cc.thonly.wikikernel.common.ai.AiMessage.user("test"));
+            var first = session(true); var second = session(true);
+            for (var login : List.of(first, second)) {
+                requestAs(login); assertEquals("OK", provider.complete(input));
+                assertThrows(cc.thonly.wikikernel.common.ai.AiException.class, () -> other.complete(input));
+            }
+            settings.set("ai.user-minute-limit", "60"); settings.set("ai.user-daily-limit", "1"); requestAs(first);
+            assertThrows(cc.thonly.wikikernel.common.ai.AiException.class, () -> other.complete(input));
+            requestAs(new MockHttpSession());
+            assertThrows(cc.thonly.wikikernel.common.ai.AiException.class, () -> provider.complete(input));
+            assertEquals(2, calls.get());
+            assertEquals(2, db.query("SELECT DISTINCT actor_user_id FROM wiki_ai_call WHERE provider = 'account-a'").size());
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+            settings.set("ai.user-minute-limit", "6"); settings.set("ai.user-daily-limit", "30"); server.stop(0);
+        }
+    }
+
+    private static void requestAs(MockHttpSession session) {
+        var request = new org.springframework.mock.web.MockHttpServletRequest(); request.setSession(session);
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(new org.springframework.web.context.request.ServletRequestAttributes(request));
+    }
+
+    @Test
+    void accountConcurrencySlotsAreReleasedAndFailedRequestsStillConsumeQuota() throws Exception {
+        var entered = new java.util.concurrent.CountDownLatch(1); var release = new java.util.concurrent.CountDownLatch(1);
+        var fail = new java.util.concurrent.atomic.AtomicBoolean();
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            exchange.getRequestBody().readAllBytes(); entered.countDown();
+            try { if (!release.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw new java.io.IOException("test release timeout"); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+            byte[] bytes = "{\"choices\":[{\"message\":{\"content\":\"OK\"}}]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(fail.get() ? 500 : 200, bytes.length); exchange.getResponseBody().write(bytes); exchange.close();
+        }); server.start();
+        settings.set("ai.max-concurrency", "2"); settings.set("ai.user-concurrency", "1");
+        var executor = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try {
+            settings.set("ai.provider.concurrency-test.private", "true");
+            var provider = factory.create("concurrency-test", new cc.thonly.wikikernel.common.ai.AiProviderConfig("openai",
+                    "http://127.0.0.1:" + server.getAddress().getPort() + "/v1", "key", "model", "Test", 0.2, 100, ""));
+            var input = List.of(cc.thonly.wikikernel.common.ai.AiMessage.user("test")); var login = session(true);
+            var task = executor.submit(() -> { requestAs(login); try { return provider.complete(input); }
+                finally { org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes(); } });
+            assertTrue(entered.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            requestAs(login);
+            assertThrows(cc.thonly.wikikernel.common.ai.AiBusyException.class, () -> provider.complete(input));
+            release.countDown(); assertEquals("OK", task.get(10, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals("OK", provider.complete(input)); // Slot released after completion.
+            requestAs(session(true)); fail.set(true); settings.set("ai.user-minute-limit", "1");
+            assertThrows(cc.thonly.wikikernel.common.ai.AiException.class, () -> provider.complete(input));
+            var row = db.queryOne("SELECT outcome FROM wiki_ai_call ORDER BY id DESC LIMIT 1").orElseThrow();
+            assertEquals("FAILED", row.string("outcome"));
+            fail.set(false);
+            assertThrows(cc.thonly.wikikernel.common.ai.AiException.class, () -> provider.complete(input));
+        } finally {
+            release.countDown(); executor.shutdownNow(); server.stop(0);
+            settings.set("ai.max-concurrency", "1"); settings.set("ai.user-minute-limit", "6");
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    void imageInputRequiresBothModelAndSceneOptIn() throws Exception {
+        var admin = session(true);
+        mvc.perform(post("/api/ai-management/provider").session(admin).header("Origin", "http://localhost").header("Host", "localhost")
+                .param("id", "image-test").param("type", "openai").param("model", "vision-model").param("apiKey", "test-only")
+                .param("baseUrl", "http://127.0.0.1:12345/v1").param("allowPrivate", "true").param("images", "true"))
+                .andExpect(status().isOk());
+        for (boolean enabled : new boolean[]{false, true}) {
+            mvc.perform(post("/api/ai-management/scene").session(admin).header("Origin", "http://localhost").header("Host", "localhost")
+                    .param("id", "activity").param("provider", "image-test").param("enabled", "true").param("images", String.valueOf(enabled)))
+                    .andExpect(status().isOk());
+            assertEquals(enabled, aiTasks.supportsImages("activity"));
+        }
+        settings.set("ai.provider.image-test.images", "false"); assertFalse(aiTasks.supportsImages("activity"));
     }
 }

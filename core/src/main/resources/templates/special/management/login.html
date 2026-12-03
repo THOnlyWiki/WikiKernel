@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body><div th:fragment="content"><form class="wiki-form site-settings-form" method="post"><input type="hidden" name="settings-section" value="login"/><fieldset class="setup-group"><legend th:text="#{management.login}"></legend>                <div class="setup-feature">
+                    <div class="form-field form-field-inline">
+                        <label>
+                            <input type="checkbox" name="register" value="1"
+                                   th:checked="${registerEnabled}"/>
+                            <span th:text="#{settings.register}">启用注册（创建账号）</span>
+                        </label>
+                    </div>
+                    <div class="wiki-hint" th:text="#{settings.registerHint}">
+                        关闭后：只有管理员 / 行政员还能打开「特殊:注册」创建账号，其他人访问会提示注册已关闭。
+                    </div>
+                </div></fieldset>        <fieldset class="setup-group">
+            <legend th:text="#{settings.externalAuth}">第三方登录</legend>
+            <input type="hidden" name="external-auth-section" value="1"/>
+            <div class="wiki-hint" th:text="#{settings.externalAuthHint}">
+                在这里启用站点支持的第三方登录；回调地址需要与对应开放平台填写的一致。
+            </div>
+            <div class="form-field">
+                <label for="settings-external-base-url" th:text="#{settings.externalBaseUrl}">站点根地址（可选）</label>
+                <input type="text" id="settings-external-base-url" name="externalBaseUrl"
+                       th:value="${externalBaseUrl}" placeholder="https://wiki.example.com"/>
+                <div class="wiki-hint" th:text="#{settings.externalBaseUrlHint}">
+                    留空 = 按当前请求自动推导；反向代理 / 自定义域名时填写对外地址，例如 https://wiki.example.com。
+                </div>
+            </div>
+            <div class="form-field form-field-inline">
+                <label>
+                    <input type="checkbox" name="externalAutoRegister" value="1"
+                           th:checked="${externalAutoRegister}"/>
+                    <span th:text="#{settings.externalAutoRegister}">首次第三方登录时自动创建本地账号</span>
+                </label>
+            </div>
+            <div class="wiki-hint" th:text="#{settings.externalAutoRegisterHint}">
+                仅当站点设置里的「启用注册」也开启时生效；仍会经过封禁、禁用标题名单和注册钩子检查。
+            </div>
+            <div class="setup-feature" th:each="provider : ${externalProviders}">
+                <input type="hidden" name="external-provider" th:value="${provider.id}"/>
+                <div class="setup-options-title" th:text="${provider.label}">GitHub</div>
+                <div class="form-field form-field-inline">
+                    <label>
+                        <input type="checkbox" th:name="${provider.enabledKey}" value="1"
+                               th:checked="${provider.enabled}"/>
+                        <span th:text="#{settings.externalProviderEnabled(${provider.label})}">启用 GitHub 登录</span>
+                    </label>
+                </div>
+                <div class="form-field">
+                    <label th:for="${'settings-external-client-' + provider.id}"
+                           th:text="${provider.clientIdLabel}">Client ID / App ID</label>
+                    <input type="text" th:id="${'settings-external-client-' + provider.id}"
+                           th:name="${provider.clientIdKey}" th:value="${provider.clientIdValue}"
+                           autocomplete="off"/>
+                </div>
+                <div class="form-field">
+                    <label th:for="${'settings-external-secret-' + provider.id}"
+                           th:text="${provider.clientSecretLabel}">Client Secret / App Key</label>
+                    <input type="password" th:id="${'settings-external-secret-' + provider.id}"
+                           th:name="${provider.clientSecretKey}" value=""
+                           autocomplete="new-password"
+                           th:placeholder="${provider.secretConfigured
+                                   ? #messages.msg('settings.externalSecretConfigured') : ''}"/>
+                    <div class="wiki-hint" th:if="${provider.secretConfigured}"
+                         th:text="#{settings.externalSecretConfiguredHint}">
+                        密钥已经保存；留空表示不修改，填写新值会覆盖。
+                    </div>
+                </div>
+                <div class="wiki-hint">
+                    <span th:text="#{settings.externalCallback}">回调地址：</span>
+                    <code th:text="${provider.callbackUrl}">https://example.com/auth/github/callback</code>
+                </div>
+                <div class="wiki-hint" th:text="#{settings.externalCallbackHint(${provider.label})}">
+                    请把上面的地址填写到 GitHub 的 OAuth App 回调地址中。
+                </div>
+                <div class="wiki-warning" th:if="${provider.enabled and !provider.configured}"
+                     th:text="#{settings.externalNotConfigured}">
+                    已启用但 Client ID / Secret 不完整，登录按钮不会显示。
+                </div>
+            </div>
+        </fieldset><div class="form-actions"><button class="wiki-button" type="submit" th:text="#{settings.save}"></button><p class="form-message" role="status" hidden></p></div></form></div></body></html>

@@ -46,6 +46,8 @@ public class FileApiController {
 
     private final FileService fileService;
     private final AccessControlService accessControlService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private cc.thonly.wikikernel.common.service.EditSubmitter descriptionSubmitter;
     private final WikiPageService wikiPageService;
     private final BlockService blockService;
     private final PermissionService permissionService;
@@ -89,6 +91,9 @@ public class FileApiController {
         }
         if (upload == null || upload.isEmpty()) {
             return AjaxResult.error(AjaxCode.BAD_REQUEST, message("files.empty"));
+        }
+        if (blockService.currentBlock(user).isPresent()) {
+            return AjaxResult.error(AjaxCode.FORBIDDEN, blockService.notice(blockService.currentBlock(user).get()));
         }
         String fileName = FileTitles.normalizeName(name);
         if (fileName.isEmpty()) {
@@ -146,6 +151,9 @@ public class FileApiController {
         if (user == null) {
             return AjaxResult.error(AjaxCode.UNAUTHORIZED, message("files.loginRequired"));
         }
+        if (blockService.currentBlock(user).isPresent()) {
+            return AjaxResult.error(AjaxCode.FORBIDDEN, blockService.notice(blockService.currentBlock(user).get()));
+        }
         Optional<WikiFile> found = fileService.findById(id);
         if (found.isEmpty()) {
             return AjaxResult.error(AjaxCode.NOT_FOUND, message("files.notFound"));
@@ -183,6 +191,9 @@ public class FileApiController {
         if (user == null) {
             return AjaxResult.error(AjaxCode.UNAUTHORIZED, message("files.loginRequired"));
         }
+        if (blockService.currentBlock(user).isPresent()) {
+            return AjaxResult.error(AjaxCode.FORBIDDEN, blockService.notice(blockService.currentBlock(user).get()));
+        }
         Optional<WikiFile> found = fileService.findById(id);
         if (found.isEmpty()) {
             return AjaxResult.error(AjaxCode.NOT_FOUND, message("files.notFound"));
@@ -206,6 +217,9 @@ public class FileApiController {
         if (user == null) {
             return AjaxResult.error(AjaxCode.UNAUTHORIZED, message("files.loginRequired"));
         }
+        if (blockService.currentBlock(user).isPresent()) {
+            return AjaxResult.error(AjaxCode.FORBIDDEN, blockService.notice(blockService.currentBlock(user).get()));
+        }
         String fileName = FileTitles.normalizeName(name);
         if (fileName.isEmpty()) {
             return AjaxResult.error(AjaxCode.BAD_REQUEST, message("files.nameRequired"));
@@ -227,8 +241,8 @@ public class FileApiController {
     private void ensureDescriptionPage(WikiUser user, WikiFile file, String description) {
         String title = FileTitles.titleOf(file.getName());
         if (wikiPageService.getByTitle(title).isEmpty()) {
-            wikiPageService.editPage(user, title, Strings.trimToEmpty(description),
-                    message("files.uploadComment"));
+            descriptionSubmitter.submit(cc.thonly.wikikernel.common.service.EditSubmitter.Request.of(
+                    user.getId(), title, Strings.trimToEmpty(description), message("files.uploadComment")));
         }
     }
 

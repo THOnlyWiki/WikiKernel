@@ -57,6 +57,11 @@ public class SameOriginWriteFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
+        // Fetch Metadata is supplied by the browser, including when it omits Origin.
+        if ("cross-site".equalsIgnoreCase(request.getHeader("Sec-Fetch-Site"))) {
+            reject(response);
+            return;
+        }
         String origin = trim(request.getHeader("Origin"));
         if (!origin.isEmpty()) {
             // Origin: null 不是“没有来源可以信任”的意思：它表示来源被隐藏

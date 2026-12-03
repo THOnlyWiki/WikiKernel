@@ -70,7 +70,7 @@ class AnonymousRecentChangesSettingTest {
                 .andExpect(jsonPath("$.code").value(403));
 
         WikiUser admin = insertUser("最近更改管理员" + System.nanoTime());
-        permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN));
+        permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN, PermissionService.GROUP_BUREAUCRAT));
         mockMvc.perform(post("/api/site-settings").session(sessionOf(admin))
                         .param("allowAnonymousRecentChanges", "1"))
                 .andExpect(jsonPath("$.code").value(200));

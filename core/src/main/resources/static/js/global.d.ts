@@ -21,6 +21,7 @@ declare global {
     wgMessages?: Record<string, string>;
     mw?: WikiKernelMw;
     wikiEditDraft?: unknown;
+    wikiVisualEditor?: { apply(): Promise<boolean> };
     mwPopups?: unknown;
     flashPlayer?: unknown;
     graphRender?: (...args: unknown[]) => unknown;

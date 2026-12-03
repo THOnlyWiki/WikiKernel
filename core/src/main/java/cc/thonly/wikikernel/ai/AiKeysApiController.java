@@ -77,6 +77,10 @@ public class AiKeysApiController {
         String baseValue = baseUrl == null ? null : baseUrl.trim();
         String modelValue = model == null ? null : model.trim();
         String proxyValue = proxy == null ? null : proxy.trim();
+        if (!siteScope && proxyValue != null && !proxyValue.isBlank()) {
+            return AjaxResult.error(AjaxCode.FORBIDDEN, message("aiAgent.keys.siteForbidden"));
+        }
+        if (!siteScope) proxyValue = "";
         if (!siteScope && baseValue != null && !baseValue.isBlank()
                 && !AiEndpointPolicy.isPublicHttpUrl(baseValue)) {
             return AjaxResult.error(AjaxCode.BAD_REQUEST, message("aiAgent.keys.baseUrlPrivate"));

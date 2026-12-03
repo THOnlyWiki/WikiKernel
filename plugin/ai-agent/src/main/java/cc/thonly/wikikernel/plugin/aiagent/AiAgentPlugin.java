@@ -50,7 +50,7 @@ public class AiAgentPlugin implements WikiPlugin {
 
 @Override
     public PluginDescriptor descriptor() {
-        return new PluginDescriptor(ID, "AiAgent", "1.0.0",
+        return new PluginDescriptor(ID, "AiAgent", "1.1.0",
                 "Multi-vendor AI chat agent with read-only wiki tools and user-confirmed edit proposals"
                         + " (Special:AiAgent + /api/ai-agent/* + /api/ai-keys/*)");
     }

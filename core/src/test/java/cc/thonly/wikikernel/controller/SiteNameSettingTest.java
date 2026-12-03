@@ -20,6 +20,7 @@ import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -73,8 +74,7 @@ class SiteNameSettingTest {
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString(
                             "rel=\"icon\" href=\"/files/favicon-test.png\"")))
-                    .andExpect(content().string(containsString(
-                            "rel=\"shortcut icon\" href=\"/files/favicon-test.png\"")));
+                    .andExpect(content().string(not(containsString("rel=\"shortcut icon\""))));
             mockMvc.perform(get("/favicon.ico"))
                     .andExpect(status().isFound())
                     .andExpect(header().string("Location", "/files/favicon-test.png"));
@@ -217,7 +217,7 @@ class SiteNameSettingTest {
                     .andExpect(content().string(containsString(
                             "<meta name=\"referrer\" content=\"no-referrer\">")));
 
-            mockMvc.perform(post("/api/site-settings").session(sessionOf(admin)).param("popups", "1"))
+            mockMvc.perform(post("/api/site-settings").session(sessionOf(admin)).param("settings-section", "site"))
                     .andExpect(status().isOk());
             assertEquals("false", siteSettingsService.get(SiteSettingsService.NO_REFERRER_KEY, "true"));
         } finally {
@@ -233,7 +233,7 @@ class SiteNameSettingTest {
         user.setPassword("x");
         user.setEmail("");
         wikiUserMapper.insert(user);
-        permissionService.replaceFor(user.getId(), List.of(PermissionService.GROUP_ADMIN));
+        permissionService.replaceFor(user.getId(), List.of(PermissionService.GROUP_ADMIN, PermissionService.GROUP_BUREAUCRAT));
         return user;
     }
 

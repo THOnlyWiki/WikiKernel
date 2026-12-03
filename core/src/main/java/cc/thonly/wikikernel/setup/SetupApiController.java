@@ -280,10 +280,9 @@ public class SetupApiController {
         }
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("restarting", finishResult.restarted());
-        data.put("key", finishResult.key());
+        // Recovery keys remain in the local configuration file.
         String base = message(finishResult.restarted() ? "setup.restarting" : "setup.restartDisabled");
-        String text = finishResult.key().isBlank()
-                ? base : base + " " + message("setup.keyHint", finishResult.key());
+        String text = base;
         return AjaxResult.success(text, data);
     }
 
@@ -313,11 +312,11 @@ public class SetupApiController {
                 .body(body);
     }
 
-    /** 已安装（不在安装模式）时必须用密钥解锁；未安装 / 未设置密钥时接口自然可用。 */
+    /** 已安装（不在安装模式）时必须用密钥解锁；仅未安装时接口自然可用。 */
     private boolean unlocked(HttpSession session) {
         return setupService.isRequired()
-                || setupService.activeKey().isEmpty()
-                || Boolean.TRUE.equals(session.getAttribute(SetupService.SESSION_UNLOCKED));
+                || (!setupService.activeKey().isEmpty()
+                    && Boolean.TRUE.equals(session.getAttribute(SetupService.SESSION_UNLOCKED)));
     }
 
     private <T> AjaxResult<T> lockedError() {

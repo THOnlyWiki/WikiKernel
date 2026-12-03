@@ -34,6 +34,8 @@ import java.util.Locale;
 public class VueComponentsPlugin implements WikiPlugin {
 
     /** 功能开关键（与 META-INF/wiki-plugin.properties 的 plugin.featureKey 一致）。 */
+    public static final String ALLOW_SLOT_HTML_KEY = "plugins.settings.vue-components.allow-slot-html";
+
     public static final String ENABLED_KEY = "features.vue-components";
 
     /** 静态实例：解析标签渲染错误文案时随取随用（插件生命周期内单例）。 */
@@ -45,11 +47,19 @@ public class VueComponentsPlugin implements WikiPlugin {
     @Autowired
     private MessageSource messageSource;
 
+    @Autowired
+    private cc.thonly.wikikernel.common.service.SiteConfig siteConfig;
+
     @Override
     public void onStart(PluginContext context) {
         instance = this;
+        context.register(cc.thonly.wikikernel.common.extension.MessageBundle.class, new VueMessages());
         // 组件标签（一个实例承载所有 *.vue 组件；名字动态来自注册表）
-        context.register(ParserTag.class, new VueComponentTag(registry));
+        boolean allowSlotHtmlDefault = context.config().getBoolean("allow-slot-html", false);
+        context.register(ParserTag.class, new VueComponentTag(registry,
+                () -> siteConfig.getBoolean(ALLOW_SLOT_HTML_KEY, allowSlotHtmlDefault)));
+        context.register(cc.thonly.wikikernel.common.extension.SiteSettingsSection.class,
+                new cc.thonly.wikikernel.plugin.vuecomponents.hook.VueSettingsSection(this::message, allowSlotHtmlDefault));
         // 用到组件的页面才注入 Vue 与加载器（页面级 provider：能读到页面属性）
         context.register(HtmlHeadProvider.class, new VueHeadProvider());
         // 保存 *.vue 页面后立刻刷新组件注册表（新建组件马上可用，不用等缓存过期）
@@ -75,6 +85,8 @@ public class VueComponentsPlugin implements WikiPlugin {
             return key;
         }
     }
+
+    static final class VueMessages extends cc.thonly.wikikernel.common.plugin.support.ResourceMessageBundle { }
 
     /** 插件实例（标签渲染时取消息源用）。 */
     public static VueComponentsPlugin instance() {

@@ -56,7 +56,7 @@ class EditDraftTest {
                 .andExpect(content().string(containsString("data-revision=")))
                 .andReturn().getResponse().getContentAsString();
         assertThat(JsonEscape.unescapeJson(html), allOf(containsString("已恢复上次未保存的草稿"),
-                containsString("草稿已自动保存到本地"), containsString("被修改过")));
+                containsString("草稿已自动保存到本地"), containsString("页面已于编辑期间被更新")));
 
         // 脚本本体：localStorage 键前缀 / 关闭确认 / 自动保存 / 修订号冲突检测
         mockMvc.perform(get("/js/edit-draft.js"))

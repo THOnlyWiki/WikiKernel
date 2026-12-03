@@ -104,7 +104,7 @@ class PluginSettingsSectionTest {
         when(pluginManager.find(eq("demo-switch"))).thenReturn(java.util.Optional.of(plugin));
 
         WikiUser admin = admin("开关分区管理员");
-        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").session(sessionOf(admin)))
+        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").param("section", "plugins").param("plugin", "demo-switch").session(sessionOf(admin)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"features.demo-switch\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"plugin-section\"")))
@@ -128,7 +128,7 @@ class PluginSettingsSectionTest {
     void adminSeesTheSectionAndCanSaveIt() throws Exception {
         WikiUser admin = admin("分区测试管理员");
         // 设置页渲染：标题 / 字段标签 / 隐藏的分区标记 / 三种控件
-        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").session(sessionOf(admin)))
+        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").param("section", "plugins").param("plugin", "demo-plugin").session(sessionOf(admin)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("演示插件设置")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"plugin-section\"")))
@@ -179,7 +179,7 @@ class PluginSettingsSectionTest {
 
     private WikiUser admin(String prefix) {
         WikiUser admin = insertUser(prefix + System.nanoTime());
-        permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN));
+        permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN, PermissionService.GROUP_BUREAUCRAT));
         return admin;
     }
 

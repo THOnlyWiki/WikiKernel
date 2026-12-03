@@ -29,11 +29,13 @@ public class SidebarService {
     private final WikiPageService wikiPageService;
     private final SidebarProperties properties;
     private final MessageSource messageSource;
+    private final cc.thonly.wikikernel.service.PermissionService permissionService;
 
-    public SidebarService(WikiPageService wikiPageService, SidebarProperties properties, MessageSource messageSource) {
+    public SidebarService(WikiPageService wikiPageService, SidebarProperties properties, MessageSource messageSource, cc.thonly.wikikernel.service.PermissionService permissionService) {
         this.wikiPageService = wikiPageService;
         this.properties = properties;
         this.messageSource = messageSource;
+        this.permissionService = permissionService;
     }
 
     /** 不带页面上下文（占位保持原样）。 */
@@ -48,10 +50,23 @@ public class SidebarService {
             content = substituteTitle(content, Strings.trimToEmpty(currentTitle));
             List<SidebarSection> sections = SidebarParser.parse(content);
             if (!sections.isEmpty()) {
-                return localizeMediaWikiKeys(sections);
+                return filterManagementLinks(localizeMediaWikiKeys(sections));
             }
         }
-        return defaultSidebar();
+        return filterManagementLinks(defaultSidebar());
+    }
+
+    private List<SidebarSection> filterManagementLinks(List<SidebarSection> sections) {
+        var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        var user = attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servlet
+                ? cc.thonly.wikikernel.user.UserSession.current(servlet.getRequest()) : null;
+        if (user != null && permissionService.has(user.getId(), cc.thonly.wikikernel.service.PermissionService.GROUP_BUREAUCRAT)) return sections;
+        return sections.stream().map(section -> new SidebarSection(section.getTitle(), section.getItems().stream()
+                .filter(item -> {
+                    if (item.isExternal()) return true;
+                    String href = URLDecoder.decode(item.getHref().split("[?#]", 2)[0], StandardCharsets.UTF_8);
+                    return !cc.thonly.wikikernel.special.AccessControlSpecialPage.isManagementTitle(href.substring(href.lastIndexOf('/', Math.max(0, href.indexOf(':'))) + 1));
+                }).toList())).filter(section -> !section.getItems().isEmpty()).toList();
     }
 
     // ==================== MediaWiki:Sidebar 的消息键 ====================

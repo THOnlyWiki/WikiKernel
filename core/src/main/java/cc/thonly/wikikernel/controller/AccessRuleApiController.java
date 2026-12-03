@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 /**
  * 访问控制规则 API（{@code @RestController}）：保存 / 删除「目标 + 动作 → 用户组」规则。
  * <p>
- * 只有管理员 / 行政员能修改（防止普通用户给自己提权）；规则立即生效。
+ * 只有行政员能修改；规则立即生效。
  */
 @RestController
 @RequestMapping("/api/access-rules")
@@ -59,7 +59,7 @@ public class AccessRuleApiController {
         if (user == null) {
             return AjaxResult.error(AjaxCode.UNAUTHORIZED, message("access.loginRequired"));
         }
-        if (!permissionService.canManage(user.getId())) {
+        if (!permissionService.has(user.getId(), PermissionService.GROUP_BUREAUCRAT)) {
             return AjaxResult.error(AjaxCode.FORBIDDEN, message("access.forbidden"));
         }
         Optional<AccessAction> parsedAction = AccessAction.byId(action);
@@ -106,7 +106,7 @@ public class AccessRuleApiController {
         if (user == null) {
             return AjaxResult.error(AjaxCode.UNAUTHORIZED, message("access.loginRequired"));
         }
-        if (!permissionService.canManage(user.getId())) {
+        if (!permissionService.has(user.getId(), PermissionService.GROUP_BUREAUCRAT)) {
             return AjaxResult.error(AjaxCode.FORBIDDEN, message("access.forbidden"));
         }
         if (!accessControlService.deleteRule(id)) {

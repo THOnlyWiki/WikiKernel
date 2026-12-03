@@ -90,7 +90,7 @@ class VisualEditorApiTest {
                         .param("tokens", "[]"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(400))
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("可视化编辑器暂不支持")));
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("可视化编辑器不支持的语法")));
     }
 
     @Test

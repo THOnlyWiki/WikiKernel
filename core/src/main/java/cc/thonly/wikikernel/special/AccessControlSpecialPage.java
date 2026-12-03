@@ -46,7 +46,7 @@ import java.util.Set;
  * {@code 特殊:权限配置} / {@code Special:AccessControl}：可视化配置访问规则。
  * <p>
  * 「目标 + 动作 → 允许的用户组」；目标支持 {@code *}（全部）、精确标题、前缀（以 {@code *} 结尾）
- * 与特殊页（{@code 特殊:XXX}）。页面本身也受访问规则控制（查看权限），修改规则需要管理员 / 行政员。
+ * 与特殊页（{@code 特殊:XXX}）。页面及其操作只向行政员开放。
  */
 @Component
 public class AccessControlSpecialPage implements SpecialPage {
@@ -67,13 +67,13 @@ public class AccessControlSpecialPage implements SpecialPage {
     private final PermissionGroupLabels groupLabels;
     /** 站点名称（站点设置第一项）。 */
     private final SiteNameService siteNameService;
-    /** AI 厂商密钥行（站点密钥）。 */
     /** TypeScript 服务端编译（站点设置里的开关与「编译器是否就绪」摘要）。 */
     private final TypeScriptAssetService typeScriptAssetService;
     /** TypeScript 编译器（展示版本）。 */
     private final TypeScriptCompiler typeScriptCompiler;
     /** 第三方登录 provider 注册表（管理界面自动列出）。 */
     private final ExternalAuthProviderRegistry externalAuthProviders;
+    private final org.springframework.core.env.Environment environment;
 
     public AccessControlSpecialPage(AccessControlService accessControlService,
                                     PermissionService permissionService,
@@ -87,7 +87,7 @@ public class AccessControlSpecialPage implements SpecialPage {
                                     SiteNameService siteNameService,
                                     TypeScriptAssetService typeScriptAssetService,
                                     TypeScriptCompiler typeScriptCompiler,
-                                    ExternalAuthProviderRegistry externalAuthProviders, PageCacheService pageCacheService) {
+                                    ExternalAuthProviderRegistry externalAuthProviders, PageCacheService pageCacheService, org.springframework.core.env.Environment environment) {
         this.accessControlService = accessControlService;
         this.permissionService = permissionService;
         this.siteSettingsService = siteSettingsService;
@@ -102,6 +102,16 @@ public class AccessControlSpecialPage implements SpecialPage {
         this.typeScriptAssetService = typeScriptAssetService;
         this.typeScriptCompiler = typeScriptCompiler;
         this.externalAuthProviders = externalAuthProviders;
+        this.environment = environment;
+    }
+
+    public static boolean isManagementTitle(String title) {
+        if (title == null) return false;
+        String normalized = title.trim().replace('_', ' ').toLowerCase(java.util.Locale.ROOT);
+        int colon = normalized.indexOf(':');
+        if (colon < 0 || !List.of("特殊", "special").contains(normalized.substring(0, colon))) return false;
+        String name = normalized.substring(colon + 1).split("/", 2)[0].trim();
+        return List.of("权限配置", "站点管理", "accesscontrol", "accessrules", "sitemanagement").contains(name);
     }
 
     @Override
@@ -116,7 +126,7 @@ public class AccessControlSpecialPage implements SpecialPage {
 
     @Override
     public List<String> aliases() {
-        return List.of("AccessControl", "AccessRules");
+        return List.of("AccessControl", "AccessRules", "站点管理", "SiteManagement");
     }
 
     @Override
@@ -127,17 +137,37 @@ public class AccessControlSpecialPage implements SpecialPage {
     @Override
     public void populate(SpecialPageRequest request, Map<String, Object> model) {
         WikiUser user = request.user();
-        model.put("canManage", user != null && permissionService.canManage(user.getId()));
+        if (user == null || !permissionService.has(user.getId(), PermissionService.GROUP_BUREAUCRAT)) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        }
+        model.put("canManage", true);
+        String section = request.parameters().getOrDefault("section", "site");
+        if (!List.of("site", "login", "plugins", "cache", "access").contains(section)) section = "site";
+        model.put("managementSection", section);
+        model.put("managementSections", List.of("site", "login", "plugins", "cache", "access"));
+        switch (section) {
+            case "site" -> populateSite(model);
+            case "login" -> populateLogin(model);
+            case "plugins" -> populatePlugins(model, request.parameters().get("plugin"));
+            case "cache" -> populateCache(model);
+            case "access" -> populateAccess(model);
+        }
+    }
+
+    private void populateSite(Map<String, Object> model) {
         model.put("siteNameValue", siteNameService.name());
         model.put("faviconValue", siteSettingsService.get(SiteSettingsService.FAVICON_KEY, ""));
         model.put("robotsValue", siteSettingsService.get(SiteSettingsService.ROBOTS_KEY, ""));
         model.put("noReferrerEnabled",
                 siteSettingsService.getBoolean(SiteSettingsService.NO_REFERRER_KEY, false));
+    }
+
+    private void populatePlugins(Map<String, Object> model, String selectedPlugin) {
         model.put("allowOtherUserPageEdit",
                 siteSettingsService.getBoolean(SiteSettingsService.ALLOW_OTHER_USER_PAGE_EDIT, false));
         model.put("allowAnonymousRecentChanges", siteSettingsService.getBoolean(
                 SiteSettingsService.ALLOW_ANONYMOUS_RECENT_CHANGES_KEY, true));
-        model.put("registerEnabled", featureService.registerEnabled());
+        model.put("selectedPlugin", selectedPlugin == null ? "" : selectedPlugin);
         // 插件自己注册的设置分区（common.extension.SiteSettingsSection）：core 只渲染「键 → 值」，
         // 不认识这些设置属于哪个功能；值从站点设置现读（插件声明了默认值）
         List<Map<String, Object>> pluginSettings = new ArrayList<>();
@@ -146,7 +176,7 @@ public class AccessControlSpecialPage implements SpecialPage {
                         .thenComparing(SiteSettingsSection::id))
                 .toList()) {
             List<Map<String, Object>> fields = new ArrayList<>();
-            for (SettingField field : section.fields()) {
+            for (SettingField field : section.id().equals(selectedPlugin) ? section.fields() : List.<SettingField>of()) {
                 String value = siteSettingsService.get(field.key(),
                         field.defaultValue() == null ? "" : field.defaultValue());
                 Map<String, Object> row = new LinkedHashMap<>();
@@ -164,9 +194,24 @@ public class AccessControlSpecialPage implements SpecialPage {
             map.put("title", section.title());
             map.put("description", section.description());
             map.put("fields", fields);
+            map.put("enabled", section.fields().stream().filter(field -> "checkbox".equals(field.type()) && field.key().startsWith("features."))
+                    .findFirst().map(field -> siteSettingsService.getBoolean(field.key(), truthy(field.defaultValue()))).orElse(true));
             pluginSettings.add(map);
         }
         model.put("pluginSettings", pluginSettings);
+        model.put("typescriptFeatureEnabled", featureService.typescriptEnabled());
+        model.put("typescriptCompileOnSaveEnabled", featureService.typescriptCompileOnSave());
+        model.put("codexExampleEnabled", featureService.codexExampleEnabled());
+        model.put("typescriptCompilerAvailable", typeScriptAssetService.enabled());
+        model.put("typescriptCompilerVersion", typeScriptCompiler.version());
+        // 源码大小上限（KB；-1 或 0 = 不限制）：站点设置里可随时改，立即生效
+        model.put("typescriptMaxSourceKilobytes", typeScriptAssetService.maxSourceKilobytes());
+        model.put("typescriptMaxSourceText", typeScriptAssetService.maxSourceKilobytesText());
+
+    }
+
+    private void populateLogin(Map<String, Object> model) {
+        model.put("registerEnabled", featureService.registerEnabled());
         // 第三方登录：每个 provider 的开关、Client ID / Secret 与回调地址都由 provider 自己声明，
         // 管理界面只负责渲染；新增 provider 不需要改模板。
         HttpServletRequest httpRequest = currentRequest();
@@ -194,6 +239,16 @@ public class AccessControlSpecialPage implements SpecialPage {
                 siteSettingsService.get(ExternalAuthSettings.BASE_URL_KEY, ""));
         model.put("externalAutoRegister",
                 siteSettingsService.getBoolean(ExternalAuthSettings.AUTO_REGISTER_KEY, true));
+    }
+
+    private void populateCache(Map<String, Object> model) {
+        var redis = cc.thonly.wikikernel.config.RedisConnectionSettings.read(environment);
+        model.put("redisHost", redis.getHost());
+        model.put("redisPort", redis.getPort());
+        model.put("redisDatabase", redis.getDatabase());
+        var credentials = cc.thonly.wikikernel.config.RedisConnectionSettings.credentials(redis);
+        model.put("redisUsername", credentials.hasUsername() ? credentials.getUsername() : "");
+        model.put("redisSsl", redis.isSsl());
         // 页面正文缓存（Redis 可选；每个键都现读，改完立即生效）
         model.put("cachePageEnabled", siteSettingsService.getBoolean("cache.page.enabled", false));
         model.put("cachePageBackend", siteSettingsService.get("cache.page.backend", "auto"));
@@ -202,15 +257,9 @@ public class AccessControlSpecialPage implements SpecialPage {
         model.put("cachePageMaxEntries", siteSettingsService.get("cache.page.max-entries", "500"));
         model.put("cachePagePreload", siteSettingsService.getBoolean("cache.page.preload-on-template-change", true));
         model.put("cachePageParallelism", siteSettingsService.get("cache.page.preload-parallelism", ""));
-        model.put("typescriptFeatureEnabled", featureService.typescriptEnabled());
-        model.put("typescriptCompileOnSaveEnabled", featureService.typescriptCompileOnSave());
-        model.put("codexExampleEnabled", featureService.codexExampleEnabled());
-        model.put("typescriptCompilerAvailable", typeScriptAssetService.enabled());
-        model.put("typescriptCompilerVersion", typeScriptCompiler.version());
-        // 源码大小上限（KB；-1 或 0 = 不限制）：站点设置里可随时改，立即生效
-        model.put("typescriptMaxSourceKilobytes", typeScriptAssetService.maxSourceKilobytes());
-        model.put("typescriptMaxSourceText", typeScriptAssetService.maxSourceKilobytesText());
+    }
 
+    private void populateAccess(Map<String, Object> model) {
         model.put("actions", List.of(AccessAction.values()).stream()
                 .map(action -> Map.<String, Object>of(
                         "id", action.id(),

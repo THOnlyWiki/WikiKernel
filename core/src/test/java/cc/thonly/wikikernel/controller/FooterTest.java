@@ -60,7 +60,7 @@ class FooterTest {
                 .andExpect(content().string(not(containsString("footer-custom"))));
 
         // 特殊页：同样有底部三链接，但特殊页没有版本，不显示「最后编辑」行
-        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置"))
+        mockMvc.perform(get("/wiki/{title}", "特殊:版本"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("隐私政策")))
                 .andExpect(content().string(not(containsString("footer-info-lastmod"))));

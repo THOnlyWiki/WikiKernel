@@ -25,6 +25,7 @@ class AiAgentApiControllerTest {
 
     private AiAgentFakes.Fixture fixture() {
         AiAgentFakes.Fixture fixture = new AiAgentFakes.Fixture();
+        fixture.useScriptedProvider();
         fixture.page(PAGE, "接口测试原稿\n");
         return fixture;
     }

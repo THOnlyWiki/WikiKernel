@@ -29,6 +29,8 @@ public class PendingFileStoreImpl implements PendingFileStore {
     /** 插件数据目录下的暂存子目录名。 */
     private static final String DIRECTORY_NAME = "pending";
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private cc.thonly.wikikernel.common.service.UploadContentSanitizer sanitizer;
     private final PluginContext context;
 
     public PendingFileStoreImpl(PluginContext context) {
@@ -37,6 +39,7 @@ public class PendingFileStoreImpl implements PendingFileStore {
 
     @Override
     public String stage(String fileName, byte[] content) {
+        if (sanitizer != null) content = sanitizer.sanitize(fileName, content);
         String storedName = UUID.randomUUID().toString().replace("-", "") + extensionOf(fileName);
         Path directory = directory();
         Path target = directory.resolve(storedName).normalize();

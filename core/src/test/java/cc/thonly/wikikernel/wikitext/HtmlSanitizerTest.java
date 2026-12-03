@@ -12,6 +12,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class HtmlSanitizerTest {
 
     @Test
+    void iframeCannotOptOutOfSandbox() {
+        String html = HtmlSanitizer.sanitizeTag("<iframe src=\"https://example.com\" sandbox=\"allow-scripts allow-same-origin\">");
+        assertTrue(html.contains("sandbox=\"allow-scripts\""));
+        org.junit.jupiter.api.Assertions.assertFalse(html.contains("allow-same-origin"));
+        org.junit.jupiter.api.Assertions.assertFalse(HtmlSanitizer.isSafeStyle("background:expre\\73sion(alert(1))"));
+    }
+
+    @Test
     void selfClosingIframeIsClosed() {
         String tag = HtmlSanitizer.sanitizeTag(
                 "<iframe class=\"iframeMap\" width=\"100%\" src=\"https://example.com/map\" />");

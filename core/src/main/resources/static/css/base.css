@@ -5373,3 +5373,7 @@ table.wikitable.mw-version-plugins {
 .wiki-site-tagline p { margin: 0; }
 
 .wiki-form select.wiki-protection-groups { width: 100%; max-width: 32em; height: auto; min-height: 10em; padding: .5em; }
+
+#namespace-edit-guide[hidden], #namespace-edit-incoming[hidden] { display: none; }
+#namespace-edit-guide, #namespace-edit-incoming { min-width: 0; overflow-wrap: anywhere; }
+#namespace-edit-incoming textarea { display: block; width: 100%; max-width: 100%; box-sizing: border-box; margin-block: .5rem; }

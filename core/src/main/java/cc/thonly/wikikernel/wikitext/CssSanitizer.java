@@ -32,11 +32,22 @@ public final class CssSanitizer {
         if (css == null || css.isEmpty()) {
             return "";
         }
-        String value = css;
+        String value = css.replaceAll("(?s)/\\*.*?\\*/", "");
+        // Reject escapes rather than accepting an alternative spelling of executable CSS.
+        if (value.indexOf('\\') >= 0) return "";
+        java.util.regex.Matcher urls = Pattern.compile("(?is)url\\s*\\(\\s*(['\"]?)(.*?)\\1\\s*\\)").matcher(value);
+        while (urls.find()) {
+            String url = urls.group(2).trim();
+            if (!HtmlSanitizer.isSafeUrl(url) || url.startsWith("//")) return "";
+        }
+        String previous;
+        do {
+        previous = value;
         value = IMPORT.matcher(value).replaceAll("");
         value = EXPRESSION.matcher(value).replaceAll("");
         value = JAVASCRIPT.matcher(value).replaceAll("");
         value = BEHAVIOR.matcher(value).replaceAll("");
+        } while (!previous.equals(value));
         return value.replace("<", LESS_THAN_ESCAPE);
     }
 

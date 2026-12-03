@@ -36,10 +36,20 @@ public class VueComponentTag implements ParserTag {
     private static final String PLACEHOLDER_NAME = "vue-component";
 
     private final ComponentRegistry registry;
+    private final java.util.function.BooleanSupplier allowSlotHtml;
 
     @Autowired
     public VueComponentTag(ComponentRegistry registry) {
+        this(registry, false);
+    }
+
+    public VueComponentTag(ComponentRegistry registry, boolean allowSlotHtml) {
+        this(registry, () -> allowSlotHtml);
+    }
+
+    public VueComponentTag(ComponentRegistry registry, java.util.function.BooleanSupplier allowSlotHtml) {
         this.registry = registry;
+        this.allowSlotHtml = allowSlotHtml;
     }
 
     @Override
@@ -77,7 +87,23 @@ public class VueComponentTag implements ParserTag {
 
     /** 把标签内容里嵌套的组件标签递归转成挂载点（外层标签先匹配，内层保持原文，这里自己处理）。 */
     private String renderNested(ParserTagCall call, String body) {
-        String result = body;
+        // Only registered component tags may produce markup in a slot.
+        String result = body.replaceAll("[\\uE000-\\uE00F]", "");
+        if (!allowSlotHtml.getAsBoolean()) {
+            Matcher rawTags = Pattern.compile("(?s)<[^>]*>").matcher(result);
+            StringBuilder safe = new StringBuilder();
+            int rawEnd = 0;
+            while (rawTags.find()) {
+                String raw = rawTags.group();
+                boolean component = registry.tagNames().stream().anyMatch(name ->
+                        raw.matches("(?si)</?" + Pattern.quote(name) + "(?:\\s[^>]*)?\\s*/?>"));
+                safe.append(org.springframework.web.util.HtmlUtils.htmlEscape(result.substring(rawEnd, rawTags.start())));
+                safe.append(component ? raw : org.springframework.web.util.HtmlUtils.htmlEscape(raw));
+                rawEnd = rawTags.end();
+            }
+            safe.append(org.springframework.web.util.HtmlUtils.htmlEscape(result.substring(rawEnd)));
+            result = safe.toString();
+        }
         List<String> names = registry.tagNames();
         for (String name : names) {
             if (name.isEmpty() || result.indexOf('<' + name) < 0) {

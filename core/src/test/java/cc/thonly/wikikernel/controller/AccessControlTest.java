@@ -246,6 +246,7 @@ class AccessControlTest {
                         .param("target", target).param("action", "read").param("groups", "*"))
                 .andExpect(jsonPath("$.code").value(403));
 
+        permissionService.grant(admin.getId(), PermissionService.GROUP_BUREAUCRAT, null);
         // 管理员保存 → 页面展示 → 删除
         mockMvc.perform(post("/api/access-rules").session(sessionOf(admin))
                         .param("target", target).param("action", "read")
@@ -253,16 +254,14 @@ class AccessControlTest {
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.message").value("访问规则已保存"));
 
-        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").session(sessionOf(admin)))
+        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").param("section", "access").session(sessionOf(admin)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("默认规则（目标 *）")))
                 .andExpect(content().string(containsString(target)))
                 .andExpect(content().string(containsString("access-rule-form")))
                 .andExpect(content().string(containsString("<datalist id=\"access-target-list\">")));
         mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").session(sessionOf(user)))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("只有管理员或行政员可以配置权限规则")))
-                .andExpect(content().string(not(containsString("access-rule-form"))));
+                .andExpect(status().isForbidden());
 
         Long ruleId = accessControlService.findRule(AccessAction.READ, target).orElseThrow().getId();
         mockMvc.perform(post("/api/access-rules/delete").session(sessionOf(admin))

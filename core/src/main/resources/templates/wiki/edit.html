@@ -6,6 +6,26 @@
 <section th:with="timelessEditor=${skin.id() == 'kawaii-timeless' and codeLanguage == null and showEditToolbar == true and editConflictTemplate == null},
                   switchEditor=${timelessEditor and canVisualEdit == true and editSection == null and editingOldRevision == null and editConflictNotice == null}">
     <th:block th:replace="~{fragments/system-interface :: editnotice}"/>
+    <aside id="namespace-edit-guide" class="wiki-warning" th:if="${namespaceEditTarget != null}">
+        <p th:text="#{namespaceEdit.suggestion(${wikiTitle}, ${namespaceEditTarget.title})}"></p>
+        <p th:text="#{__${namespaceEditTarget.noteKey}__}"></p>
+        <div class="edit-actions">
+            <button type="button" id="namespace-edit-go" class="wiki-button"
+                    th:data-target="${namespaceEditTarget.title}" th:data-url="${wikiUrl.page(namespaceEditTarget.title) + '?action=edit'}"
+                    th:text="#{namespaceEdit.go}"></button>
+            <button type="button" id="namespace-edit-stay" class="wiki-button" th:text="#{namespaceEdit.stay}"></button>
+        </div>
+        <p id="namespace-edit-error" role="status" hidden th:text="#{namespaceEdit.storageError}"></p>
+    </aside>
+    <aside id="namespace-edit-incoming" class="wiki-warning" hidden>
+        <p th:text="#{namespaceEdit.incoming}"></p>
+        <label for="namespace-edit-text" id="namespace-edit-from"></label>
+        <textarea id="namespace-edit-text" rows="8" readonly></textarea>
+        <div class="edit-actions">
+            <button type="button" id="namespace-edit-use" class="wiki-button" th:text="#{namespaceEdit.use}"></button>
+            <button type="button" id="namespace-edit-keep" class="wiki-button" th:text="#{namespaceEdit.keep}"></button>
+        </div>
+    </aside>
     <th:block th:unless="${editConflictNotice != null}">
         <p class="edit-intro" th:if="${editSection != null}"
            th:text="#{edit.introSection(${wikiTitle}, ${editSectionHeading})}">

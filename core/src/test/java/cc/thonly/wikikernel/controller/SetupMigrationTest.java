@@ -53,32 +53,15 @@ class SetupMigrationTest {
     }
 
     @Test
-    void configWithoutKeyStaysOpenAndGeneratesKeyOnFinish() throws Exception {
+    void existingConfigWithoutKeyIsLocked() throws Exception {
         Files.createDirectories(CONFIG.toAbsolutePath().getParent());
-        Files.writeString(CONFIG, """
-                wikikernel:
-                  database: {type: sqlite, file: ./data/wiki.db}
-                """, StandardCharsets.UTF_8);
-
-        // 没有密钥：/init 直接可用（不再锁死）
-        mockMvc.perform(get("/init"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"setup-finish\"")))
-                .andExpect(content().string(not(containsString("id=\"setup-unlock-form\""))));
-
-        // 再次写入配置：生成随机密钥写进 YAML，已有配置保留
-        MvcResult result = mockMvc.perform(post("/api/setup/finish"))
-                .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.key").isNotEmpty())
-                .andReturn();
-        String key = JsonPath.read(result.getResponse().getContentAsString(), "$.data.key");
-        String yaml = Files.readString(CONFIG, StandardCharsets.UTF_8);
-        assertTrue(yaml.contains("type: sqlite"), "已有数据库配置应保留");
-        assertTrue(yaml.contains(key), "密钥应写入 YAML");
-
-        // 之后 /init 需要密钥
+        String yaml = "wikikernel:\n  database: {type: sqlite, file: ./data/wiki.db}\n";
+        Files.writeString(CONFIG, yaml, StandardCharsets.UTF_8);
         mockMvc.perform(get("/init"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"setup-unlock-form\"")));
+        mockMvc.perform(post("/api/setup/finish"))
+                .andExpect(jsonPath("$.code").value(403));
+        org.junit.jupiter.api.Assertions.assertEquals(yaml, Files.readString(CONFIG));
     }
 }

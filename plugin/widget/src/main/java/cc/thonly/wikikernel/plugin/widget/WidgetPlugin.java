@@ -41,6 +41,10 @@ public class WidgetPlugin implements WikiPlugin {
 
     @Autowired
     private WikiPageStore wikiPageStore;
+    @Autowired
+    private cc.thonly.wikikernel.common.service.AccessCheck access;
+    @Autowired
+    private cc.thonly.wikikernel.common.service.CurrentUser currentUser;
 
     @Autowired
     private SiteConfig siteConfig;
@@ -62,7 +66,7 @@ public class WidgetPlugin implements WikiPlugin {
     public void onStart(PluginContext context) {
         String configured = context.config().get("prefixes", DEFAULT_PREFIXES);
         WidgetRenderer renderer = new WidgetRenderer(wikiPageStore, siteConfig, messageSource,
-                WidgetSupport.parsePrefixes(configured));
+                WidgetSupport.parsePrefixes(configured), access, currentUser);
         context.register(MessageBundle.class, new WidgetMessages());
         context.register(ParserFunction.class, new WidgetFunction(renderer));
         // 旧配置 wikikernel.widgets.enabled=false → 站点设置 features.widgets=false（与迁移前 core 的导入一致）

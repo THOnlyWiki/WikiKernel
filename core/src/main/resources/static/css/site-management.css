@@ -1,0 +1,40 @@
+#site-management { container-type:inline-size; }
+.management-layout { display:grid; grid-template-columns: 11rem minmax(0,1fr); gap:1.5rem; align-items:start; }
+.management-nav { display:flex; flex-direction:column; gap:.35rem; position:sticky; top:1rem; }
+.management-nav a { padding:.6rem .8rem; border-radius:.25rem; text-decoration:none; }
+.management-nav a[aria-current="page"], .management-plugin[aria-current="page"] { background:var(--wiki-subtle,#eaecf0); font-weight:bold; box-shadow:inset 3px 0 var(--wiki-accent); }
+.management-nav select,.management-nav>label { display:none; }
+.management-content { min-width:0; }
+.management-content>h2 { margin-top:0; }
+#site-management .wiki-form { max-width:none; }
+#site-management fieldset { min-width:0; margin:0 0 1.25rem; }
+#site-management input:not([type=checkbox]):not([type=radio]),#site-management textarea,#site-management select { max-width:100%; box-sizing:border-box; }
+#site-management textarea { width:100%; }
+#site-management .form-field-inline { flex-wrap:wrap; }
+#site-management .form-actions { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; margin-block:1rem; }
+#site-management .form-message { overflow-wrap:anywhere; }
+.management-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; }
+.management-plugin-tools { display:flex; gap:.65rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem; }
+.management-plugin-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); gap:.6rem; margin-bottom:1.25rem; }
+.management-plugin { border:1px solid var(--wiki-border); padding:.8rem; display:flex; justify-content:space-between; gap:.5rem; border-radius:.25rem; overflow-wrap:anywhere; }
+#site-management [hidden] { display:none!important; }
+#site-management details>summary { cursor:pointer; font-weight:bold; margin-block:1rem; }
+#site-management dialog { max-width:min(32rem,calc(100vw - 3rem)); border:1px solid var(--wiki-border); border-radius:.4rem; padding:1.5rem; }
+#site-management dialog::backdrop { background:#0006; }
+#site-management .access-table { width:100%; table-layout:fixed; }
+#site-management .access-table td { overflow-wrap:anywhere; }
+@container (max-width:760px) {
+ .management-layout { grid-template-columns:minmax(0,1fr); gap:1rem; }
+ .management-nav { position:static; }
+ .management-nav>a:not(.management-related) { display:none; }
+ .management-nav>label { display:block; }
+ .management-nav select { display:inline-flex; align-items:center; justify-content:space-between; width:100%; }
+ .management-fields { grid-template-columns:minmax(0,1fr); }
+ #site-management .access-table,#site-management .access-table tbody,#site-management .access-table tr,#site-management .access-table td { display:block; box-sizing:border-box; width:100%; }
+ #site-management .access-table tr { border-bottom:1px solid var(--wiki-border); margin-bottom:.8rem; }
+ #site-management .access-table tr:has(th) { display:none; }
+ #site-management .access-table td { border:0; }
+ #site-management .access-table td::before { content:attr(data-label); display:block; font-weight:bold; }
+}
+
+@supports (appearance:base-select) { #site-management select { background-image:none; } }

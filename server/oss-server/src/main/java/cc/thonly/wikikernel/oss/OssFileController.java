@@ -35,6 +35,10 @@ public class OssFileController {
 
     public OssFileController(OssProperties properties, OssStorage storage,
                              OssDatabase database, OssThumbnailService thumbnails) {
+        if (properties.getKey() == null || properties.getKey().isBlank()
+                || "change-me".equals(properties.getKey().trim())) {
+            throw new IllegalStateException("Configure a non-default oss.key before starting OSS");
+        }
         this.properties = properties;
         this.storage = storage;
         this.database = database;
@@ -144,6 +148,7 @@ public class OssFileController {
         } catch (Exception exception) {
             headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
         }
+        headers.set("Content-Security-Policy", "default-src 'none'; script-src 'none'; object-src 'none'; sandbox");
         headers.set("X-Content-Type-Options", "nosniff");
         headers.set("Access-Control-Allow-Origin", "*");
         headers.setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable());

@@ -259,10 +259,10 @@ class TypeScriptCompileTest {
     @Test
     void siteSettingsExposeCompilerSwitches() throws Exception {
         WikiUser admin = insertUser("TS 设置管理员" + System.nanoTime());
-        permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN));
+        permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN, PermissionService.GROUP_BUREAUCRAT));
         MockHttpSession session = sessionOf(admin);
 
-        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").session(session))
+        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").param("section", "plugins").session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("name=\"typescript\"")))
                 .andExpect(content().string(containsString("name=\"typescriptCompileOnSave\"")))
@@ -276,7 +276,7 @@ class TypeScriptCompileTest {
         featureService.setTypescriptCompileOnSave(true);
         assertTrue(featureService.typescriptEnabled());
         assertTrue(featureService.typescriptCompileOnSave());
-        String html = mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").session(session))
+        String html = mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").param("section", "plugins").session(session))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         assertTrue(html.matches("(?s).*<input[^>]*name=\"typescript\"[^>]*checked[^>]*>.*"),

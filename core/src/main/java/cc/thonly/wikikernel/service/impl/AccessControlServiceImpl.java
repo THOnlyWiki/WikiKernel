@@ -276,6 +276,9 @@ public class AccessControlServiceImpl implements AccessControlService, Applicati
 
     /** 规则命中后的判定；userGroups == null 表示匿名（没有用户组）。 */
     private boolean canWithGroups(AccessAction action, String target, Set<String> userGroups) {
+        if (cc.thonly.wikikernel.special.AccessControlSpecialPage.isManagementTitle(target)) {
+            return userGroups != null && userGroups.contains(PermissionService.GROUP_BUREAUCRAT);
+        }
         String groups = requiredGroups(action, target);
         if (groups == null) {
             return false;

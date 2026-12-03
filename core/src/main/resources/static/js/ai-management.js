@@ -13,8 +13,9 @@
         var response = await fetch('/api/ai-management' + path, body ? {
             method: 'POST', body: body, headers: {'X-Requested-With': 'XMLHttpRequest'}
         } : {cache: 'no-store'});
-        if (!response.ok) throw new Error(labels.failed);
-        return response.json();
+        var result = await response.json().catch(function () { return {}; });
+        if (!response.ok) throw new Error(result.message || result.detail || labels.failed);
+        return result;
     }
     function field(form, label, name, value, type) {
         var wrap = node('label', label);
@@ -42,6 +43,7 @@
             field(form, labels.replaceKey, 'apiKey', '', 'password');
             field(form, labels.proxy, 'proxy', row.siteProxy);
             field(form, labels.allowPrivate, 'allowPrivate', row.allowPrivate, 'checkbox');
+            field(form, labels.images, 'images', row.images, 'checkbox');
             field(form, labels.clearCredentials, 'clear', false, 'checkbox');
             var button = node('button', labels.save); button.type = 'submit'; form.appendChild(button);
             details.appendChild(form); providers.appendChild(details);
@@ -63,6 +65,7 @@
             label.appendChild(select); form.appendChild(label);
             field(form, labels.groups, 'groups', row.groups);
             field(form, labels.enabled, 'enabled', row.enabled, 'checkbox');
+            field(form, labels.sceneImages, 'images', row.images, 'checkbox');
             var save = node('button', labels.saveScene); save.type = 'submit'; form.appendChild(save);
             var test = node('button', labels.test); test.type = 'button';
             test.addEventListener('click', async function () {
@@ -78,7 +81,7 @@
         Object.keys(data.limits).forEach(function (key) { limits.elements[key].value = data.limits[key]; });
         var calls = root.querySelector('[data-calls]'); calls.replaceChildren();
         data.calls.forEach(function (call) {
-            calls.appendChild(node('p', call.provider + ' · ' + call.model + ' · ' + call.outcome + ' · '
+            calls.appendChild(node('p', '#' + (call.actor_user_id || 0) + ' · ' + call.provider + ' · ' + call.model + ' · ' + call.outcome + ' · '
                 + call.duration_ms + 'ms · ' + new Date(call.created_at).toLocaleString(document.documentElement.lang || undefined)));
         });
     }

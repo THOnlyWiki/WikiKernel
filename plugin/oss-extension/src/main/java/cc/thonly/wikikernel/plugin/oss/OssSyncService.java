@@ -25,6 +25,14 @@ import java.util.UUID;
  */
 public final class OssSyncService implements FileChangeListener, AutoCloseable {
 
+    private cc.thonly.wikikernel.common.service.AccessCheck access;
+
+    public OssSyncService(OssSettings settings, OssClient client, FileCatalog catalog, Path dataDir,
+            cc.thonly.wikikernel.common.service.AccessCheck access) {
+        this(settings, client, catalog, dataDir);
+        this.access = access;
+    }
+
     private final OssSettings settings;
     private final OssClient client;
     private final FileCatalog catalog;
@@ -162,6 +170,12 @@ public final class OssSyncService implements FileChangeListener, AutoCloseable {
         String type = properties.getProperty("type", "");
         String storedName = properties.getProperty("storedName", "");
         long fileId = parseLong(properties.getProperty("fileId"), 0);
+        if ("UPLOAD".equals(type) && access != null && !access.canRead(
+                "文件:" + properties.getProperty("fileName", ""),
+                cc.thonly.wikikernel.common.extension.Viewer.ANONYMOUS)) {
+            // Public OSS cannot carry files with restricted wiki read permissions.
+            return client.delete(storedName);
+        }
         if ("UPLOAD".equals(type)) {
             Path path = Path.of(properties.getProperty("path", ""));
             if (properties.getProperty("path", "").isBlank() || !Files.isRegularFile(path)) {

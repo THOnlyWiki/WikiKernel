@@ -90,7 +90,7 @@ public class AiAgentApiController {
         } catch (AiAgentException exception) {
             return agentError(exception);
         } catch (AiException exception) {
-            return AjaxResult.error(AjaxCode.SERVICE_UNAVAILABLE, exception.getMessage());
+            return AjaxResult.error(exception.status() == 429 ? AjaxCode.TOO_MANY_REQUESTS : AjaxCode.SERVICE_UNAVAILABLE, exception.getMessage());
         }
     }
 

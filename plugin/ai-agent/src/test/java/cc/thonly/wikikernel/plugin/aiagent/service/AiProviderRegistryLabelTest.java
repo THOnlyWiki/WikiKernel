@@ -38,7 +38,7 @@ class AiProviderRegistryLabelTest {
                     fixture.registry.selection(user.id(), "mock").orElseThrow().label());
             Map<String, Object> chinese = row(fixture, user, "mock");
             assertEquals("演示模式（固定回复）", chinese.get("label"));
-            assertTrue(String.valueOf(chinese.get("hint")).contains("不是真实 AI"), String.valueOf(chinese.get("hint")));
+            assertTrue(String.valueOf(chinese.get("hint")).contains("固定示例"), String.valueOf(chinese.get("hint")));
 
             LocaleContextHolder.setLocale(Locale.ENGLISH);
             assertEquals("Demo (canned replies)",

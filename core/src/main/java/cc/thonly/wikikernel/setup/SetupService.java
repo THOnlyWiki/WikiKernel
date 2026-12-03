@@ -73,6 +73,10 @@ public class SetupService {
 
             """;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<cc.thonly.wikikernel.service.UserService> users;
+    @org.springframework.beans.factory.annotation.Autowired
+    private ObjectProvider<PermissionService> permissions;
     private final SetupProperties properties;
     private final PluginManager pluginManager;
     private final ObjectProvider<SetupStep> coreSteps;
@@ -115,7 +119,13 @@ public class SetupService {
         if ("force".equals(mode)) {
             return true;
         }
-        return !Files.exists(configPath());
+        if (Files.exists(configPath())) return false;
+        if (users != null && permissions != null) {
+            var service = users.getObject();
+            if (service.allUsernames().stream().map(service::findByUsername)
+                    .flatMap(Optional::stream).anyMatch(user -> permissions.getObject().canManage(user.getId()))) return false;
+        }
+        return true;
     }
 
     /** 核心设置是否已提交（未提交时插件 tab 不可用）。 */

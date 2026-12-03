@@ -129,7 +129,7 @@ class AiAgentTest {
         siteSettingsService.set("features.ai-agent", Boolean.toString(true));
         try {
             WikiUser admin = insertUser("无插件AI管理员");
-            permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN));
+            permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN, PermissionService.GROUP_BUREAUCRAT));
 
             // 参数设置：AI 标签页由插件的 PreferenceSection 贡献，core 未加载插件时没有
             mockMvc.perform(get("/wiki/{title}", "特殊:参数设置").session(sessionOf(admin)))
@@ -141,7 +141,7 @@ class AiAgentTest {
             // 站点设置：AI 厂商（站点密钥）表单已迁到插件（特殊:AI代理?keys=1）；
             // AI 功能开关现在也由插件在描述文件里声明（plugin.featureKey），core 的设置页不再内置它——
             // 未加载插件时表单里没有这个复选框（加载插件后由 core 自动渲染，见 PluginSettingsSectionTest）
-            mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").session(sessionOf(admin)))
+            mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").param("section", "plugins").session(sessionOf(admin)))
                     .andExpect(status().isOk())
                     .andExpect(content().string(not(containsString("name=\"aiAgent\""))))
                     .andExpect(content().string(not(containsString("site-ai-keys-form"))))

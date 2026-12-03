@@ -13,8 +13,6 @@
            /favicon.ico 也会跳转到同一配置（FaviconController），避免浏览器默认请求 404。 */-->
     <link rel="icon" th:with="favicon=${@siteConfigImpl.get('site.favicon', '')}"
           th:href="${#strings.isEmpty(favicon) ? '/img/wiki-logo.svg?v=' + assetVersion : favicon}">
-    <link rel="shortcut icon" th:with="favicon=${@siteConfigImpl.get('site.favicon', '')}"
-          th:href="${#strings.isEmpty(favicon) ? '/img/wiki-logo.svg?v=' + assetVersion : favicon}">
     <!--/* 隐私开关：站点设置 site.no-referrer = true 时对所有页面输出 no-referrer。 */-->
     <meta th:if="${@siteConfigImpl.getBoolean('site.no-referrer', false)}"
           name="referrer" content="no-referrer">
@@ -215,6 +213,7 @@
     <script th:src="@{/js/edit-draft.js(v=${assetVersion})}" defer></script>
     <!-- 可视化编辑器（仅 Wikitext 整页编辑：从编辑框源码出发，目录等生成内容不会进入） -->
     <script th:if="${showEditToolbar}" th:src="@{/js/visual-editor.js(v=${assetVersion})}" defer></script>
+    <script th:src="@{/js/namespace-edit.js(v=${assetVersion})}" defer></script>
     <!-- 特殊:导入页面（上传导出文件） -->
     <script th:src="@{/js/import.js(v=${assetVersion})}" defer></script>
     <!-- 特殊:特殊页面（搜索过滤） -->

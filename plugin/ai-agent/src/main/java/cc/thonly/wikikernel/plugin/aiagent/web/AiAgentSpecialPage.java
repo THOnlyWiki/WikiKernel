@@ -100,7 +100,9 @@ public class AiAgentSpecialPage implements SpecialPage {
             for (AiProviderRegistry.Selection selection : providerRegistry.selections(viewer.id())) {
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("id", selection.vendorId());
-                row.put("label", selection.label());
+                boolean demo = "mock".equals(selection.type());
+                row.put("label", demo ? support.message("aiAgent.vendor.mock.label") : selection.label());
+                row.put("demo", demo);
                 row.put("model", selection.model());
                 row.put("source", selection.source());
                 row.put("sourceLabel", support.message("aiAgent.source." + selection.source(), selection.source()));
@@ -111,7 +113,7 @@ public class AiAgentSpecialPage implements SpecialPage {
         model.put("defaultProvider", providerRegistry.defaultVendorId(viewer.id()));
         model.put("hasProvider", !providers.isEmpty());
         // 演示厂商（目录里 type=mock 的 id 列表）：模板注入到 #ai-agent-root 的 data-demo-providers，
-        // 前端据此**锁住提示词输入**（id 不在 JS 里写死）
+        // 前端据此显示演示提示（id 不在 JS 里写死）
         model.put("demoProviders", String.join(",", providerRegistry.demoVendorIds()));
         int maxSteps = aiConfig.settings().maxSteps();
         model.put("maxSteps", maxSteps);

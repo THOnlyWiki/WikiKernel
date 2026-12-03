@@ -5,6 +5,7 @@ import cc.thonly.wikikernel.common.extension.HtmlHeadProvider;
 import cc.thonly.wikikernel.common.plugin.Extension;
 import cc.thonly.wikikernel.common.plugin.PluginConstants;
 import cc.thonly.wikikernel.common.plugin.PluginDescriptor;
+import cc.thonly.wikikernel.common.plugin.PluginJarSelection;
 import cc.thonly.wikikernel.common.plugin.PluginVersionConstraint;
 import cc.thonly.wikikernel.common.plugin.WikiPlugin;
 import cc.thonly.wikikernel.common.plugin.support.MapPluginConfig;
@@ -64,7 +65,7 @@ import java.util.stream.Stream;
  *         ——源 jar 不被 JVM 锁定，服务器所有者可随时替换 / 删除（Windows 上不会提示占用）；</li>
  *     <li>每个 jar 使用独立的 PluginClassLoader；</li>
  *     <li>如果开启 classpath 扫描，再用 ServiceLoader 发现 classpath 上的插件（方便 IDE 调试与测试）；</li>
- *     <li>按 {@code wikikernel.plugins.enabled} 白名单过滤、去掉重复 id；</li>
+ *     <li>同一 id 按描述文件版本选择最新版本，再按 {@code wikikernel.plugins.enabled} 白名单过滤；</li>
  *     <li><b>按 {@code plugin.requires} 做拓扑排序</b>（被依赖的先启动），并检查 {@code plugin.requiresCore}
  *         与循环依赖：不满足的插件只记日志并跳过，绝不拖垮应用启动；</li>
  *     <li>为每个插件创建 Spring 子容器（父容器是 core），插件里的 Spring 注解全部生效；</li>
@@ -138,26 +139,49 @@ public class PluginManager {
      * @return 未启动插件 id → 原因（仅用于日志 / API 返回）
      */
     private synchronized Map<String, String> startDiscovered() {
-        Map<String, DiscoveredPlugin> candidates = new LinkedHashMap<>();
+        return startDiscovered(selectCandidates(discover()));
+    }
+
+    private Map<String, DiscoveredPlugin> selectCandidates(List<DiscoveredPlugin> discoveredPlugins) {
+        Map<String, DiscoveredPlugin> selected = new LinkedHashMap<>();
+        for (DiscoveredPlugin candidate : discoveredPlugins) {
+            String id = candidate.descriptor().id();
+            DiscoveredPlugin previous = selected.get(id);
+            if (previous == null) {
+                selected.put(id, candidate);
+                continue;
+            }
+            boolean newer = PluginJarSelection.compareVersions(candidate.descriptor().version(),
+                    previous.descriptor().version()) > 0;
+            DiscoveredPlugin kept = newer ? candidate : previous;
+            DiscoveredPlugin ignored = newer ? previous : candidate;
+            selected.put(id, kept);
+            closeQuietly(ignored.classLoader());
+            log.info("插件 {} 选择 v{}（{}），跳过重复版本 v{}（{}）", id,
+                    kept.descriptor().version(), kept.source(), ignored.descriptor().version(), ignored.source());
+        }
+        return selected;
+    }
+
+    private Map<String, String> startDiscovered(Map<String, DiscoveredPlugin> candidates) {
         Map<String, String> unavailable = new LinkedHashMap<>();
-        for (DiscoveredPlugin discovered : discover()) {
-            String id = discovered.descriptor().id();
-            if (!isEnabled(id)) {
-                log.info("跳过未启用的插件: {}", id);
-                unavailable.put(id, "未启用（不在 wikikernel.plugins.enabled 白名单里）");
-                closeQuietly(discovered.classLoader());
-                continue;
+        var iterator = candidates.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            String id = entry.getKey();
+            if (!isEnabled(id) || find(id).isPresent()) {
+                if (!isEnabled(id)) {
+                    log.info("跳过未启用的插件: {}", id);
+                    unavailable.put(id, "未启用（不在 wikikernel.plugins.enabled 白名单里）");
+                }
+                closeQuietly(entry.getValue().classLoader());
+                iterator.remove();
             }
-            if (candidates.containsKey(id) || find(id).isPresent()) {
-                log.warn("插件 id 重复，忽略后发现的: {}（来源: {}）", id, discovered.source());
-                closeQuietly(discovered.classLoader());
-                continue;
-            }
-            candidates.put(id, discovered);
         }
 
         Map<String, List<String>> requires = new LinkedHashMap<>();
         candidates.forEach((id, discovered) -> requires.put(id, discovered.descriptor().requires()));
+        plugins.forEach(loaded -> requires.putIfAbsent(loaded.descriptor().id(), List.of()));
         PluginDependencyGraph.Result graph = PluginDependencyGraph.sort(requires);
 
         // 循环依赖：环上所有插件跳过 + ERROR 日志（不要让应用启动失败）
@@ -166,15 +190,19 @@ public class PluginManager {
             log.error("插件 {} 存在循环依赖（{}），已跳过启动；请修改 plugin.requires 打破环（应用继续启动）",
                     id, path == null ? id + " → " + id : String.join(" → ", path));
             unavailable.put(id, "循环依赖");
+            closeQuietly(candidates.get(id).classLoader());
         }
         for (String id : graph.blocked()) {
             log.warn("插件 {} 依赖了处于循环依赖中的插件，已跳过启动（应用继续启动）", id);
             unavailable.put(id, "依赖了处于循环依赖中的插件");
+            closeQuietly(candidates.get(id).classLoader());
         }
 
-        Set<String> started = new LinkedHashSet<>();
+        Set<String> started = plugins.stream().map(loaded -> loaded.descriptor().id())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
         for (String id : graph.order()) {
             DiscoveredPlugin discovered = candidates.get(id);
+            if (discovered == null) continue;
             PluginDescriptor descriptor = discovered.descriptor();
 
             List<String> missing = graph.missing().getOrDefault(id, List.of());
@@ -246,7 +274,7 @@ public class PluginManager {
     /**
      * 运行时重新扫描插件目录（服务器所有者动态装卸插件，{@code POST /api/plugins/reload}）：
      * <ol>
-     *     <li>卸载**源 jar 已被删除 / 已被替换**的插件（IDE 调试用的 classpath 插件不参与）；</li>
+     *     <li>卸载源 jar 已删除、已替换或已有更高版本的插件，并重启其运行期依赖者；</li>
      *     <li>启动插件目录里新出现的插件（依赖排序等逻辑与启动时完全一致）；</li>
      *     <li>刷新客户端注入顺序。</li>
      * </ol>
@@ -255,39 +283,68 @@ public class PluginManager {
      * 单个插件失败只记日志，不影响其它插件与应用。
      */
     public synchronized ReloadResult reload() {
-        List<String> unloaded = new ArrayList<>();
-        for (LoadedPlugin loaded : List.copyOf(plugins)) {
-            String source = loaded.source();
-            if (source == null || "classpath".equals(source)) {
-                continue;
+        Map<String, DiscoveredPlugin> candidates = selectCandidates(discover());
+        Map<String, String> changes = new LinkedHashMap<>();
+        Map<String, String> unavailable = new LinkedHashMap<>();
+        Set<String> pinned = plugins.stream().map(loaded -> loaded.descriptor().id())
+                .filter(MixinSupport::isMixinPlugin)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        boolean expanded;
+        do {
+            expanded = false;
+            for (LoadedPlugin loaded : plugins) {
+                if (pinned.contains(loaded.descriptor().id())) {
+                    expanded |= pinned.addAll(loaded.descriptor().requires());
+                }
             }
-            String reason = removalReason(sourceDirectory().resolve(source), source);
-            if (reason != null) {
-                if (MixinSupport.isMixinPlugin(loaded.descriptor().id())) {
-                    // Mixin 类已经注入到 core / 其它插件类中，替换 classloader 无法撤销；
-                    // 保留旧版本并明确提示重启，避免出现“半新半旧”的类。
-                    log.warn("Mixin 插件 {} 的源 jar 已变化（{}）；Mixin 无法热替换，"
-                                    + "继续运行启动时版本，请重启应用后生效。",
-                            loaded.descriptor().id(), reason);
-                    continue;
-                }
-                String hash = stagedHashes.get(source);
-                unload(loaded);
-                unloaded.add(loaded.descriptor().id());
-                if (hash != null) {
-                    deleteStagedCopy(source, hash);
-                }
-                log.info("插件 {} 已卸载（{}）", loaded.descriptor().id(), reason);
+        } while (expanded);
+        for (LoadedPlugin loaded : plugins) {
+            String id = loaded.descriptor().id();
+            String source = loaded.source();
+            String reason = source == null || "classpath".equals(source) ? null
+                    : removalReason(sourceDirectory().resolve(source), source);
+            DiscoveredPlugin selected = candidates.get(id);
+            if (selected != null && (!selected.source().equals(source)
+                    || !selected.descriptor().version().equals(loaded.descriptor().version())
+                    || (!selected.hash().isEmpty() && !selected.hash().equals(stagedHashes.get(source))))) {
+                reason = "选择版本 v" + selected.descriptor().version() + "（" + selected.source() + "）";
+            }
+            if (reason == null) continue;
+            if (pinned.contains(id)) {
+                String detail = "Mixin 插件或其依赖不能热替换，请重启应用后加载最新版本";
+                log.warn("插件 {} 已变化（{}）；{}", id, reason, detail);
+                unavailable.put(id, detail);
+            } else {
+                changes.put(id, reason);
             }
         }
-        Set<String> before = plugins.stream()
-                .map(loaded -> loaded.descriptor().id())
+        // 更新基础插件时一并重启其依赖者，避免子容器继续持有旧版扩展实例。
+        do {
+            expanded = false;
+            for (LoadedPlugin loaded : plugins) {
+                String id = loaded.descriptor().id();
+                if (!changes.containsKey(id) && loaded.descriptor().requires().stream().anyMatch(changes::containsKey)) {
+                    changes.put(id, "运行期依赖已更新");
+                    expanded = true;
+                }
+            }
+        } while (expanded);
+        List<String> unloaded = new ArrayList<>();
+        List<LoadedPlugin> loadedPlugins = List.copyOf(plugins);
+        for (int index = loadedPlugins.size() - 1; index >= 0; index--) {
+            LoadedPlugin loaded = loadedPlugins.get(index);
+            String id = loaded.descriptor().id();
+            if (!changes.containsKey(id)) continue;
+            unload(loaded);
+            unloaded.add(id);
+            // 同一副本可能已被本轮发现阶段复用，交给后续扫描清理，不能在重新加载前删除。
+            log.info("插件 {} 已卸载（{}）", id, changes.get(id));
+        }
+        Set<String> before = plugins.stream().map(loaded -> loaded.descriptor().id())
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        Map<String, String> unavailable = startDiscovered();
-        List<String> started = plugins.stream()
-                .map(loaded -> loaded.descriptor().id())
-                .filter(id -> !before.contains(id))
-                .toList();
+        unavailable.putAll(startDiscovered(candidates));
+        List<String> started = plugins.stream().map(loaded -> loaded.descriptor().id())
+                .filter(id -> !before.contains(id)).toList();
         refreshClientView();
         if (!started.isEmpty() || !unloaded.isEmpty()) {
             log.info("插件动态装卸完成：启动 {}，卸载 {}", started, unloaded);
@@ -488,7 +545,7 @@ public class PluginManager {
         }
 
         List<DiscoveredPlugin> result = new ArrayList<>();
-        for (Path jar : jars) {
+        for (Path jar : PluginJarSelection.latest(jars, log::info)) {
             String sourceName = jar.getFileName().toString();
             Path stagedJar;
             String hash;
@@ -509,7 +566,7 @@ public class PluginManager {
             }
             List<DiscoveredPlugin> found = List.of();
             try {
-                found = readFromJar(stagedJar, sourceName, classLoader);
+                found = readFromJar(stagedJar, sourceName, classLoader, hash);
             } catch (IOException | RuntimeException | ServiceConfigurationError exception) {
                 // 坏 jar / 描述文件指向不存在的入口类等：跳过该插件，不影响应用启动与其它插件
                 log.warn("读取插件 jar 失败（已跳过）: {}", jar, exception);
@@ -517,7 +574,6 @@ public class PluginManager {
             if (found.isEmpty()) {
                 closeQuietly(classLoader);
             } else {
-                stagedHashes.put(sourceName, hash);
                 result.addAll(found);
             }
         }
@@ -567,16 +623,6 @@ public class PluginManager {
         return Path.of(properties.getRuntimeDir()).toAbsolutePath().normalize();
     }
 
-    /** 卸载后尽力清理该插件不再被使用的副本（被其它实例占用时静默跳过）。 */
-    private void deleteStagedCopy(String sourceName, String hash) {
-        Path copy = runtimeDirectory().resolve(stagedName(sourceName, hash));
-        try {
-            Files.deleteIfExists(copy);
-        } catch (IOException exception) {
-            log.debug("插件副本暂无法清理（可能被其它实例占用）: {}", copy, exception);
-        }
-    }
-
     /** 清理同一插件名的旧副本：文件名形如 {@code <base>-<12 位哈希>.jar} 且不是当前副本才删。 */
     private void cleanupStaleCopies(Path runtimeDir, String base, Path keep) {
         try (Stream<Path> files = Files.list(runtimeDir)) {
@@ -584,7 +630,8 @@ public class PluginManager {
                 String name = path.getFileName().toString();
                 boolean copy = name.startsWith(base + "-") && name.endsWith(".jar")
                         && name.length() == base.length() + 1 + 12 + 4;
-                if (!copy || path.equals(keep)) {
+                if (!copy || path.equals(keep) || stagedHashes.entrySet().stream()
+                        .anyMatch(entry -> path.getFileName().toString().equals(stagedName(entry.getKey(), entry.getValue())))) {
                     continue;
                 }
                 try {
@@ -624,7 +671,7 @@ public class PluginManager {
     /**
      * 从**运行时副本**里读取插件描述（{@code sourceName} 是源 jar 的文件名，用于日志 / API 展示）。
      */
-    private List<DiscoveredPlugin> readFromJar(Path jar, String sourceName, PluginClassLoader classLoader)
+    private List<DiscoveredPlugin> readFromJar(Path jar, String sourceName, PluginClassLoader classLoader, String hash)
             throws IOException {
         try (JarFile jarFile = new JarFile(jar.toFile())) {
             JarEntry descriptorEntry = jarFile.getJarEntry(PluginConstants.DESCRIPTOR_LOCATION);
@@ -661,7 +708,7 @@ public class PluginManager {
                 if (!mainClass.isEmpty()) {
                     return List.of(new DiscoveredPlugin(pluginDescriptor,
                             loadEntryClass(mainClass, classLoader), null,
-                            sourceName, classLoader, mixins));
+                            sourceName, classLoader, mixins, hash));
                 }
 
                 // 描述文件没有入口类时，回退到标准 ServiceLoader 发现方式
@@ -671,7 +718,7 @@ public class PluginManager {
                 }
                 return List.of(new DiscoveredPlugin(pluginDescriptor,
                         cast(entryClassOf(existing)), existing,
-                        sourceName, classLoader, mixins));
+                        sourceName, classLoader, mixins, hash));
             }
 
             // 没有描述文件时，同样回退到 ServiceLoader
@@ -682,7 +729,7 @@ public class PluginManager {
             }
             return List.of(new DiscoveredPlugin(existing.get().descriptor(),
                     cast(entryClassOf(existing)), existing,
-                    sourceName, classLoader, discoverMixinConfigs(jarFile, null)));
+                    sourceName, classLoader, discoverMixinConfigs(jarFile, null), hash));
         }
     }
 
@@ -731,7 +778,7 @@ public class PluginManager {
         List<DiscoveredPlugin> result = new ArrayList<>();
         for (WikiPlugin plugin : ServiceLoader.load(WikiPlugin.class, getClass().getClassLoader())) {
             result.add(new DiscoveredPlugin(plugin.descriptor(), cast(plugin.getClass()),
-                    () -> plugin, "classpath", null, List.of()));
+                    () -> plugin, "classpath", null, List.of(), ""));
         }
         return result;
     }
@@ -764,6 +811,7 @@ public class PluginManager {
 
             plugin.onStart(context);
 
+            if (!discovered.hash().isEmpty()) stagedHashes.put(discovered.source(), discovered.hash());
             plugins.add(new LoadedPlugin(descriptor, plugin, context,
                     discovered.source(), discovered.classLoader(), springContext));
             this.generation++;
@@ -846,6 +894,7 @@ public class PluginManager {
                                     Supplier<WikiPlugin> existing,
                                     String source,
                                     PluginClassLoader classLoader,
-                                    List<String> mixins) {
+                                    List<String> mixins,
+                                    String hash) {
     }
 }

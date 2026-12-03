@@ -69,7 +69,7 @@ public class AiConfigService implements AiConfig {
         }
         DbRow value = row.get();
         return new Entry(id, secrets.open(value.string("api_key")), value.string("base_url"),
-                value.string("model"), value.string("proxy"));
+                value.string("model"), "");
     }
 
     @Override
@@ -135,7 +135,7 @@ public class AiConfigService implements AiConfig {
         String nextKey = apiKey != null ? apiKey.trim() : currentKey;
         String nextBaseUrl = baseUrl != null ? baseUrl.trim() : currentBaseUrl;
         String nextModel = model != null ? model.trim() : currentModel;
-        String nextProxy = proxy != null ? proxy.trim() : currentProxy;
+        String nextProxy = "";
         LocalDateTime now = LocalDateTime.now();
         if (existing.isEmpty()) {
             if (nextKey.isBlank() && nextBaseUrl.isBlank() && nextModel.isBlank() && nextProxy.isBlank()) {

@@ -59,6 +59,7 @@ final class Socks5Bridge {
             if (existing != null) {
                 return existing;
             }
+            if (BRIDGES.size() >= 32) throw new IOException("SOCKS bridge capacity exceeded");
             Socks5Bridge created = new Socks5Bridge(host, port, remoteDns);
             BRIDGES.put(key, created);
             return created;

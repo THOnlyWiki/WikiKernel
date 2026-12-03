@@ -78,6 +78,8 @@ public class SpecialPagesSpecialPage implements SpecialPage {
             if (RegisterSpecialPage.PAGE_NAME.equals(page.name()) && !registerAvailable) {
                 continue;
             }
+            if (page instanceof AccessControlSpecialPage && (request.user() == null
+                    || !permissionService.has(request.user().getId(), PermissionService.GROUP_BUREAUCRAT))) continue;
             String category = resolveCategory(page);
             byCategory.computeIfAbsent(category, key -> new ArrayList<>())
                     .add(Map.of("name", page.displayName(), "urlName", "特殊:" + page.name()));

@@ -86,7 +86,11 @@ public class ModerationApiController {
         return ResponseEntity.ok()
                 .contentType(contentType)
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; script-src 'none'; object-src 'none'; sandbox")
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        java.util.Set.of("image/png", "image/jpeg", "image/gif", "image/webp").contains(guessed == null ? "" : guessed)
+                                ? "inline" : "attachment")
                 .body(data.get());
     }
 

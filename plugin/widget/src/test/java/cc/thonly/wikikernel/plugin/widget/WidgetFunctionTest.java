@@ -25,6 +25,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * （点号嵌套 / 重复键 / 布尔）、前缀解析、可信块输出、开关与错误提示。
  */
 class WidgetFunctionTest {
+    @Test
+    void refusesOtherNamespacesEvenWhenPageExists() {
+        WidgetRenderer renderer = new WidgetRenderer(store(Map.of("User:attacker", "<script>alert(1)</script>")), config(true), MESSAGES, List.of("微件:", "Widget:"));
+        String html = renderer.render("User:attacker", Map.of());
+        assertFalse(html.contains("<script>"));
+        assertTrue(html.contains("error"));
+    }
+
 
     /** 测试用消息源：直接读插件自己 jar 里的中文消息包（验证 i18n/messages.properties 能取到文案）。 */
     private static final MessageSource MESSAGES = new MessageSource() {

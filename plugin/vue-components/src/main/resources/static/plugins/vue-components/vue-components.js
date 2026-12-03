@@ -15,7 +15,7 @@
  *    从 'vue' 导入会自动改写为插件自带的 Vue ESM 地址；
  *  - <script setup> 支持 JavaScript（不支持 lang="ts" / 类型宏 / 顶层 await）；
  *  - 暂不支持 <style scoped>（后续可加）；
- *  - 组件脚本由「界面管理员」维护，页面正文里的数据全部按文本 / 属性传入（不会当代码执行）。
+ *  - 组件脚本由「界面管理员」维护；插槽 HTML 的输出方式由站点管理中的 Vue 设置决定。
  */
 import * as Vue from './vue.esm-browser.prod.js';
 
@@ -802,7 +802,8 @@ function slotChildren(element) {
         if (node.nodeType === 1) {
             html += node.outerHTML;
         } else if (node.nodeType === 3) {
-            html += node.textContent;
+            // DOM 文本重新拼成 HTML 时保留文本语义，包括服务端转义后的插槽内容。
+            html += escapeHtml(node.textContent);
         } else if (node.nodeType === 8) {
             html += '<!--' + node.textContent + '-->';
         }

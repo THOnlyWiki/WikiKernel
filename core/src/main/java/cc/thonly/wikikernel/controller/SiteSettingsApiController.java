@@ -32,8 +32,7 @@ import cc.thonly.wikikernel.plugin.PluginFeatureSections;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 站点设置 API（{@code @RestController}）：目前只有「是否允许编辑其他用户的用户页」；
- * 只有管理员 / 行政员可改。
+ * 站点设置 API：行政员按表单分区保存设置。
  */
 @RestController
 @RequestMapping("/api/site-settings")
@@ -96,7 +95,7 @@ public class SiteSettingsApiController {
         if (user == null) {
             return AjaxResult.error(AjaxCode.UNAUTHORIZED, message("permissions.loginRequired"));
         }
-        if (!permissionService.canManage(user.getId())) {
+        if (!permissionService.has(user.getId(), PermissionService.GROUP_BUREAUCRAT)) {
             return AjaxResult.error(AjaxCode.FORBIDDEN, message("access.forbidden"));
         }
         Integer memorySizeMb = null;
@@ -110,6 +109,13 @@ public class SiteSettingsApiController {
                 return AjaxResult.error(AjaxCode.BAD_REQUEST, message("settings.cachePageMemorySizeInvalid"));
             }
         }
+        if (typescriptMaxSourceKilobytes != null && !typescriptMaxSourceKilobytes.isBlank()) {
+            try { Long.parseLong(typescriptMaxSourceKilobytes.trim()); }
+            catch (NumberFormatException exception) { return AjaxResult.error(AjaxCode.BAD_REQUEST, message("settings.typescriptMaxSourceInvalid")); }
+        }
+        if (externalBaseUrl != null && !externalBaseUrl.isBlank() && ExternalAuthSettings.normalizeBaseUrl(externalBaseUrl).isEmpty()) {
+            return AjaxResult.error(AjaxCode.BAD_REQUEST, message("settings.externalBaseUrlInvalid"));
+        }
         if (siteName != null) {
             // 只有提交了该字段才改：老客户端 / 只改开关的调用不会动站点名称；空 = 回到默认名
             siteSettingsService.set(SiteNameService.KEY, SiteNameService.normalize(siteName));
@@ -122,16 +128,13 @@ public class SiteSettingsApiController {
             siteSettingsService.set(SiteSettingsService.ROBOTS_KEY,
                     SiteSettingsServiceImpl.normalizeRobots(robots));
         }
-        siteSettingsService.set(SiteSettingsService.NO_REFERRER_KEY,
-                Boolean.toString("1".equals(noReferrer) || "true".equalsIgnoreCase(noReferrer)
-                        || "on".equalsIgnoreCase(noReferrer) || "yes".equalsIgnoreCase(noReferrer)));
-        siteSettingsService.set(SiteSettingsService.ALLOW_OTHER_USER_PAGE_EDIT,
-                Boolean.toString(checked(allow)));
-        siteSettingsService.set(SiteSettingsService.ALLOW_ANONYMOUS_RECENT_CHANGES_KEY,
-                Boolean.toString(checked(allowAnonymousRecentChanges)));
-        featureService.setRegister(checked(register));
+        String settingsSection = allParams.getFirst("settings-section");
+        if ("site".equals(settingsSection) || noReferrer != null) siteSettingsService.set(SiteSettingsService.NO_REFERRER_KEY, Boolean.toString(checked(noReferrer)));
+        if ("plugins".equals(settingsSection) || allow != null) siteSettingsService.set(SiteSettingsService.ALLOW_OTHER_USER_PAGE_EDIT, Boolean.toString(checked(allow)));
+        if ("plugins".equals(settingsSection) || allowAnonymousRecentChanges != null) siteSettingsService.set(SiteSettingsService.ALLOW_ANONYMOUS_RECENT_CHANGES_KEY, Boolean.toString(checked(allowAnonymousRecentChanges)));
+        if ("login".equals(settingsSection) || register != null) featureService.setRegister(checked(register));
         // 页面正文缓存（core 的 PageCacheService 每次现读这些键，改完立即生效）
-        if (cachePageEnabled != null) {
+        if ("cache".equals(settingsSection) || cachePageEnabled != null) {
             siteSettingsService.set("cache.page.enabled", Boolean.toString(checked(cachePageEnabled)));
         }
         if (cachePageBackend != null) {
@@ -149,15 +152,15 @@ public class SiteSettingsApiController {
         if (memorySizeMb != null || cachePageMaxEntries != null) {
             pageCacheService.trimMemory();
         }
-        if (cachePagePreload != null) {
+        if ("cache".equals(settingsSection) || cachePagePreload != null) {
             siteSettingsService.set("cache.page.preload-on-template-change", Boolean.toString(checked(cachePagePreload)));
         }
         if (cachePageParallelism != null) {
             siteSettingsService.set("cache.page.preload-parallelism", Strings.trimToEmpty(cachePageParallelism));
         }
-        featureService.setTypescript(checked(typescript));
-        featureService.setCodexExample(checked(codexExample));
-        featureService.setTypescriptCompileOnSave(checked(typescriptCompileOnSave));
+        if ("plugins".equals(settingsSection) || typescript != null) featureService.setTypescript(checked(typescript));
+        if ("plugins".equals(settingsSection) || codexExample != null) featureService.setCodexExample(checked(codexExample));
+        if ("plugins".equals(settingsSection) || typescriptCompileOnSave != null) featureService.setTypescriptCompileOnSave(checked(typescriptCompileOnSave));
         if (typescriptMaxSourceKilobytes != null) {
             // 源码大小上限：空 = 用配置文件里的默认值；数字原样；-1 / 0 = 不限制；其它非法值报错
             String raw = typescriptMaxSourceKilobytes.trim();

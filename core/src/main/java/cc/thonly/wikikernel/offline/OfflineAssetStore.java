@@ -70,7 +70,7 @@ final class OfflineAssetStore {
         this.thumbnailService = thumbnailService;
         this.http = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
-                .followRedirects(HttpClient.Redirect.NORMAL)
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
         try {
             Files.createDirectories(assetsRoot);
@@ -118,12 +118,6 @@ final class OfflineAssetStore {
     }
 
     private String download(URI uri, String path) {
-        if (path.startsWith("/files/")) {
-            String fileAsset = downloadFileAsset(uri, path);
-            if (fileAsset != null) {
-                return fileAsset;
-            }
-        }
 
         Fetched fetched = fetch(uri);
         if (fetched == null) {
@@ -158,74 +152,6 @@ final class OfflineAssetStore {
         String name = localName(uri, extension);
         write(name, bytes);
         return name;
-    }
-
-    /**
-     * 上传文件图片：定位原图，按原图宽度一半生成 WebP；非图片文件直接复制。
-     */
-    private String downloadFileAsset(URI uri, String path) {
-        String decoded = URLDecoder.decode(path, StandardCharsets.UTF_8);
-        String storedName = null;
-        String thumbnailPrefix = "/files/thumbnail/";
-        if (decoded.startsWith(thumbnailPrefix)) {
-            String rest = decoded.substring(thumbnailPrefix.length());
-            int slash = rest.indexOf('/');
-            if (slash > 0) {
-                storedName = rest.substring(0, slash);
-            }
-        } else {
-            storedName = decoded.substring("/files/".length());
-        }
-        if (storedName == null || storedName.isBlank()) {
-            return null;
-        }
-
-        FileService.StoredFile stored = fileService.resolveStored(storedName).orElse(null);
-        if (stored == null) {
-            return null;
-        }
-        WikiFile file = fileService.findByName(stored.name()).orElse(null);
-        if (file != null && fileService.isImage(file)) {
-            int width = file.getWidth() == null ? 0 : file.getWidth();
-            if (width <= 0) {
-                ThumbnailService.Dimensions dimensions = thumbnailService.measure(fileService.pathOf(file));
-                width = dimensions == null ? 0 : dimensions.width();
-            }
-            if (width > 0) {
-                Optional<Path> rendered = thumbnailService.ensureWidth(
-                        file, Math.max(1, width / 2));
-                if (rendered.isPresent()) {
-                    try {
-                        byte[] bytes = Files.readAllBytes(rendered.get());
-                        String name = localName(uri, "webp");
-                        write(name, bytes);
-                        return name;
-                    } catch (IOException exception) {
-                        log.debug("读取离线导出 WebP 失败: {}", uri, exception);
-                    }
-                }
-            }
-        }
-
-        // 非图片 / 无法生成半尺寸 WebP 时，保留原文件。
-        try {
-            byte[] bytes = fileService.read(file);
-            String extension = extensionOf(path, stored.contentType());
-            if (isImage(path, stored.contentType())) {
-                byte[] webp = convertGenericImage(bytes, extension, path);
-                if (webp != null) {
-                    String name = localName(uri, "webp");
-                    write(name, webp);
-                    return name;
-                }
-            }
-            String name = localName(uri, extension);
-            write(name, bytes);
-            return name;
-        } catch (Exception exception) {
-            log.debug("读取离线导出文件失败: {}", uri, exception);
-            return null;
-        }
     }
 
     /**
@@ -340,11 +266,13 @@ final class OfflineAssetStore {
         }
         String host = uri.getHost();
         String baseHost = baseUri.getHost();
-        if (host.equalsIgnoreCase(baseHost)) {
-            return true;
-        }
-        return ("127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host))
-                && uri.getPort() == baseUri.getPort();
+        return host.equalsIgnoreCase(baseHost)
+                && uri.getScheme().equalsIgnoreCase(baseUri.getScheme())
+                && effectivePort(uri) == effectivePort(baseUri);
+    }
+
+    private static int effectivePort(URI uri) {
+        return uri.getPort() >= 0 ? uri.getPort() : ("https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80);
     }
 
     private String localName(URI uri, String extension) {

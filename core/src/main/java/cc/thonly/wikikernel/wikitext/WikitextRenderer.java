@@ -299,6 +299,7 @@ public class WikitextRenderer {
         if (wikitext == null || wikitext.isEmpty()) {
             return new RenderResult("", List.of(), null);
         }
+        wikitext = wikitext.replaceAll("[\\uE000-\\uE00F]", "");
         // {{DISPLAYTITLE:标题}}：改写页面显示标题（从正文剥离；支持 |noerror 等修饰参数）
         String displayTitle = null;
         Matcher display = DISPLAY_TITLE.matcher(wikitext);
@@ -2166,7 +2167,18 @@ public class WikitextRenderer {
         escaped = ITALIC.matcher(escaped).replaceAll("<i>$1</i>");
         escaped = renderWikiLinks(escaped, currentPageTitle());
         escaped = renderExternalLinks(escaped);
-        return restoreTokens(escaped, "\uE001", tokens);
+        Matcher attributes = Pattern.compile("(?s)=\"([^\"]*)\"").matcher(escaped);
+        StringBuffer safeAttributes = new StringBuffer();
+        while (attributes.find()) {
+            String value = attributes.group(1);
+            for (int i = 0; i < tokens.size(); i++) {
+                value = value.replace("\uE001" + i + "\uE001",
+                        HtmlSanitizer.escapeText(tokens.get(i).replaceAll("<[^>]*>", "")));
+            }
+            attributes.appendReplacement(safeAttributes, Matcher.quoteReplacement("=\"" + value + "\""));
+        }
+        attributes.appendTail(safeAttributes);
+        return restoreTokens(safeAttributes.toString(), "\uE001", tokens);
     }
 
     /**

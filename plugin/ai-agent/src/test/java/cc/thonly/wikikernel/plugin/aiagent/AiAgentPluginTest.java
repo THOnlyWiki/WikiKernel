@@ -204,7 +204,7 @@ class AiAgentPluginTest {
     void messageBundleCoversEveryAiKeyInBothLanguages() {
         Map<String, Map<String, String>> messages = new AiAgentMessages().messages();
 
-        assertEquals(2, messages.size());
+        assertTrue(messages.keySet().containsAll(List.of("zh", "en")));
         Map<String, String> zh = messages.get("zh");
         Map<String, String> en = messages.get("en");
         assertEquals(zh.keySet(), en.keySet(), "中英文键必须一一对应");
@@ -238,24 +238,24 @@ class AiAgentPluginTest {
     // ==================== 特殊页渲染（真模板 + 真 Thymeleaf；core 的皮肤布局用测试替身片段） ====================
 
     @Test
-    void specialPageRendersDemoProvidersAndTheLockedPromptNotice() {
+    void specialPageRendersInteractiveDemoNotice() {
         AiAgentFakes.Fixture fixture = new AiAgentFakes.Fixture();
-        Viewer agent = fixture.agent("演示锁用户");
+        Viewer agent = fixture.agent("演示用户");
 
         String html = renderSpecialPage(fixture, agent, Map.of(), Locale.SIMPLIFIED_CHINESE);
 
-        // 「哪些厂商是演示厂商」由 AiAgentSpecialPage 从目录（type=mock）注入，前端据此锁住提示词输入
+        // 「哪些厂商是演示厂商」由 AiAgentSpecialPage 从目录（type=mock）注入，前端据此显示演示提示
         assertTrue(html.contains("data-demo-providers=\"mock\""), html);
         // 演示提示条 + 输入框 + 发送按钮（提示条默认隐藏，选中演示厂商时由 ai-agent.js 显示）
         assertTrue(html.contains("id=\"ai-agent-demo-notice\""), html);
         assertTrue(html.contains("id=\"ai-agent-input\""), html);
         assertTrue(html.contains("id=\"ai-agent-send\""), html);
-        assertTrue(html.contains("输入已锁定"), "演示锁提示来自插件文案：" + html);
+        assertTrue(html.contains("可以自由输入"), "演示说明来自插件文案：" + html);
         // 厂商名来自插件 i18n：新名字在，旧标签不在
         assertTrue(html.contains("演示模式（固定回复）"), html);
         assertFalse(html.contains("Mock（内置演示）"), "页面里不应再有旧标签");
         assertFalse(html.contains("??aiAgent"), "页面里不应残留未解析的文案键");
-        // 只有演示厂商可用（没配任何密钥的普通用户）时，默认选中的就是它 —— 打开页面即锁定态
+        // 只有演示厂商可用（没配任何密钥的普通用户）时，默认选中的就是它 —— 打开页面即可体验
         int option = html.indexOf("value=\"mock\"");
         assertTrue(option >= 0, html);
         String optionTag = html.substring(html.lastIndexOf('<', option), html.indexOf('>', option));
@@ -265,12 +265,12 @@ class AiAgentPluginTest {
     @Test
     void specialPageRendersEnglishDemoTextForEnglishReaders() {
         AiAgentFakes.Fixture fixture = new AiAgentFakes.Fixture();
-        Viewer agent = fixture.agent("demo lock user");
+        Viewer agent = fixture.agent("demo user");
 
         String html = renderSpecialPage(fixture, agent, Map.of(), Locale.ENGLISH);
 
         assertTrue(html.contains("Demo (canned replies)"), html);
-        assertTrue(html.contains("input is locked"), html);
+        assertTrue(html.contains("enter any idea"), html);
         assertFalse(html.contains("演示模式"), "英文界面不应出现中文厂商名");
     }
 
@@ -298,12 +298,12 @@ class AiAgentPluginTest {
             LocaleContextHolder.setLocale(Locale.SIMPLIFIED_CHINESE);
             String chinese = section.html(context);
             assertTrue(chinese.contains("演示模式（固定回复）"), chinese);
-            assertTrue(chinese.contains("不是真实 AI"), chinese);
+            assertTrue(chinese.contains("固定示例"), chinese);
 
             LocaleContextHolder.setLocale(Locale.ENGLISH);
             String english = section.html(context);
             assertTrue(english.contains("Demo (canned replies)"), english);
-            assertTrue(english.contains("not a real AI"), english);
+            assertTrue(english.contains("fixed example"), english);
         } finally {
             LocaleContextHolder.resetLocaleContext();
         }

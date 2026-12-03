@@ -114,6 +114,8 @@ public class ActionApiService {
     private record ListResult(List<Map<String, Object>> items, Map<String, Object> next) {
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private cc.thonly.wikikernel.common.service.EditSubmitter descriptionSubmitter;
     private final WikiPageService wikiPageService;
     private final WikiPageMapper wikiPageMapper;
     private final WikiRevisionMapper wikiRevisionMapper;
@@ -1814,7 +1816,7 @@ public class ActionApiService {
             String text = Strings.trimToEmpty(params.get("text"));
             String descriptionTitle = FileTitles.titleOf(file.getName());
             if (!text.isEmpty() && wikiPageService.getByTitle(descriptionTitle).isEmpty()) {
-                wikiPageService.editPage(user, descriptionTitle, text, "API 上传文件");
+                descriptionSubmitter.submit(cc.thonly.wikikernel.common.service.EditSubmitter.Request.of(user.getId(), descriptionTitle, text, "API 上传文件"));
             }
             Map<String, Object> upload = new LinkedHashMap<>();
             upload.put("result", "Success");

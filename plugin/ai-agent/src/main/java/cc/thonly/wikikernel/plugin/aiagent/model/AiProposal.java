@@ -27,5 +27,12 @@ public record AiProposal(
         long baseSize,
         String previewHtml,
         String diffHtml,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        boolean demo) {
+
+    public AiProposal(String id, String title, String content, String comment, Long baseRevisionId,
+                      boolean creating, long baseSize, String previewHtml, String diffHtml,
+                      LocalDateTime createdAt) {
+        this(id, title, content, comment, baseRevisionId, creating, baseSize, previewHtml, diffHtml, createdAt, false);
+    }
 }

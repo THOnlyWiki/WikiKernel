@@ -74,8 +74,27 @@ export default {
 
 - `*.vue` 与 `.js` / `.css` 一样属于**界面页**：默认只有 **界面管理员** 能编辑 / 创建 / 移动；
   可在「特殊:权限配置」按页面或通配加精确规则（例如把某个组件开放给「小部件编辑者」）；
-- 功能开关 `features.vue-components`（默认开）：安装向导 `/init` 与「特殊:权限配置 → 插件设置」里都能改；
+- 功能开关 `features.vue-components`（默认开）：安装向导 `/init` 与「特殊:站点管理 → 内容与插件 → Vue 组件」里都能改；
 - 只有**用到组件**的页面才注入加载器（页面属性 `vue-components-used`）。
+
+### 插槽 HTML 开关
+
+默认把插槽中的普通 HTML 转义为文本，注册的嵌套组件仍可正常使用。
+需要恢复原始 HTML 输出时，在 `LocalSettings.yaml` 合并以下配置：
+
+```yaml
+wikikernel:
+  plugins:
+    settings:
+      vue-components:
+        allow-slot-html: true
+```
+
+`allow-slot-html` 默认为 `false`。改为 `true` 后，普通 HTML 将原样输出，
+包括脚本和事件属性；只应在使用组件的页面由可信编辑者维护时启用。
+也可以在「特殊:站点管理 → 内容与插件 → Vue 组件」勾选或取消「允许插槽输出原始 HTML」并保存。
+网页保存值优先于 YAML；保存后新渲染立即生效，无需重启，已缓存的页面需清除页面缓存后查看。
+仅修改 YAML 时仍需重启服务或重新加载插件。
 
 ## 实现结构
 

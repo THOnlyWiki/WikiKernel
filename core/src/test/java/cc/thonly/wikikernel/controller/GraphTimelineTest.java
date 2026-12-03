@@ -198,12 +198,12 @@ class GraphTimelineTest {
         admin.setPassword("x");
         admin.setEmail("");
         wikiUserMapper.insert(admin);
-        permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN));
+        permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN, PermissionService.GROUP_BUREAUCRAT));
         MockHttpSession session = new MockHttpSession();
         session.setAttribute(UserSession.ATTRIBUTE, admin.toTransferCopy());
-        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").session(session))
+        mockMvc.perform(get("/wiki/{title}", "特殊:权限配置").param("section", "plugins").session(session))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"site-settings-form\"")))
+                .andExpect(content().string(containsString("class=\"wiki-form site-settings-form\"")))
                 .andExpect(content().string(not(containsString("name=\"timeline\""))))
                 .andExpect(content().string(not(containsString("name=\"graph\""))))
                 .andExpect(content().string(not(containsString("时间轴（EasyTimeline）"))))

@@ -217,7 +217,7 @@ class WikitextRendererTest {
     void allowsIframeAndEscapesScript() {
         String html = renderer.render(
                 "<iframe src=\"https://example.com/v\" width=\"560\"></iframe> <script>alert(1)</script>", "测试");
-        assertTrue(html.contains("<iframe src=\"https://example.com/v\" width=\"560\">"), html);
+        assertTrue(html.contains("<iframe src=\"https://example.com/v\" width=\"560\" sandbox=\"allow-scripts\" referrerpolicy=\"no-referrer\">"), html);
         assertFalse(html.contains("<script>"), html);
         assertTrue(html.contains("&lt;script&gt;"), html);
     }

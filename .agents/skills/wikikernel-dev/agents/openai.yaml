@@ -1,0 +1,4 @@
+interface:
+  display_name: "WikiKernel 项目协作"
+  short_description: "WikiKernel 项目入口、代码导航、插件边界与改动验证指南"
+  default_prompt: "使用 $wikikernel-dev 定位并完成 WikiKernel 的当前任务，按改动范围选择代码入口和验证方式。"

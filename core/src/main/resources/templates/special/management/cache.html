@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body><div th:fragment="content"><form class="wiki-form site-settings-form" method="post"><input type="hidden" name="settings-section" value="cache"/>        <fieldset class="setup-group">
+            <legend th:text="#{settings.cachePageGroup}">页面正文缓存（Redis 可选）</legend>
+                <div class="form-field form-field-inline">
+                    <label>
+                        <input type="checkbox" name="cachePageEnabled" value="1" th:checked="${cachePageEnabled}"/>
+                        <span th:text="#{settings.cachePageEnabled}">启用页面正文缓存</span>
+                    </label>
+                </div>
+                <div class="form-field">
+                    <label for="settings-cache-page-backend" th:text="#{settings.cachePageBackend}">缓存后端</label>
+                    <select id="settings-cache-page-backend" name="cachePageBackend">
+                        <option value="auto" th:selected="${cachePageBackend == 'auto'}" th:text="#{settings.cachePageBackendAuto}">自动（能用 Redis 就用 Redis）</option>
+                        <option value="redis" th:selected="${cachePageBackend == 'redis'}" th:text="#{settings.cachePageBackendRedis}">只用 Redis</option>
+                        <option value="memory" th:selected="${cachePageBackend == 'memory'}" th:text="#{settings.cachePageBackendMemory}">内置缓存器</option>
+                        <option value="none" th:selected="${cachePageBackend == 'none'}" th:text="#{settings.cachePageBackendNone}">不缓存</option>
+                    </select>
+                </div>
+                <div class="form-field">
+                    <label for="settings-cache-page-memory-size" th:text="#{settings.cachePageMemorySize}">内置缓存容量</label>
+                    <select id="settings-cache-page-memory-size" name="cachePageMemorySizeMb">
+                        <option value="64" th:selected="${cachePageMemorySizeMb == 64}">64 MB</option>
+                        <option value="128" th:selected="${cachePageMemorySizeMb == 128}">128 MB</option>
+                        <option value="256" th:selected="${cachePageMemorySizeMb == 256}">256 MB</option>
+                    </select>
+                    <div class="wiki-hint" th:text="#{settings.cachePageMemoryHint}">手动选择内置缓存或 Redis 不可用时生效；重启后缓存清空。</div>
+                </div>
+                <div class="form-field">
+                    <label for="settings-cache-page-ttl" th:text="#{settings.cachePageTtl}">缓存有效期（秒）</label>
+                    <input type="number" min="1" id="settings-cache-page-ttl" name="cachePageTtl" th:value="${cachePageTtl}"/>
+                </div>
+                <div class="form-field">
+                    <label for="settings-cache-page-max" th:text="#{settings.cachePageMaxEntries}">进程内缓存条数上限</label>
+                    <input type="number" min="1" id="settings-cache-page-max" name="cachePageMaxEntries" th:value="${cachePageMaxEntries}"/>
+                </div>
+                <div class="form-field form-field-inline">
+                    <label>
+                        <input type="checkbox" name="cachePagePreload" value="1" th:checked="${cachePagePreload}"/>
+                        <span th:text="#{settings.cachePagePreload}">模板变更后自动预渲染受影响的页面</span>
+                    </label>
+                </div>
+                <div class="form-field">
+                    <label for="settings-cache-page-parallelism" th:text="#{settings.cachePageParallelism}">预渲染并发数（留空 = CPU 核数）</label>
+                    <input type="number" min="1" id="settings-cache-page-parallelism" name="cachePageParallelism" th:value="${cachePageParallelism}"/>
+                </div>
+                <div class="wiki-hint" th:text="#{settings.cachePageHint}">
+                    Redis 连不上会自动退回进程内缓存，不影响使用；配置改完立即生效，不用重启。
+                </div>
+        </fieldset><div class="form-actions"><button class="wiki-button" type="submit" th:text="#{settings.save}"></button><p class="form-message" role="status" hidden></p></div></form><fieldset class="setup-group"><legend>Redis</legend><p class="wiki-hint" th:text="#{management.redisHint}"></p>
+<form id="redis-test-form" class="wiki-form" method="post">
+<div class="management-fields"><div class="form-field"><label for="redis-host" th:text="#{management.redisHost}"></label><input type="text" id="redis-host" name="host" required th:value="${redisHost}"/></div>
+<div class="form-field"><label for="redis-port" th:text="#{management.redisPort}"></label><input id="redis-port" type="number" name="port" min="1" max="65535" required th:value="${redisPort}"/></div>
+<div class="form-field"><label for="redis-db" th:text="#{management.redisDatabase}"></label><input id="redis-db" type="number" name="database" min="0" required th:value="${redisDatabase}"/></div>
+<div class="form-field"><label for="redis-user" th:text="#{management.redisUsername}"></label><input type="text" id="redis-user" name="username" autocomplete="off" th:value="${redisUsername}"/></div>
+<div class="form-field"><label for="redis-password" th:text="#{management.redisPassword}"></label><input id="redis-password" type="password" name="password" autocomplete="new-password"/></div></div>
+<label><input type="checkbox" name="useConfiguredPassword" value="true" checked/><span th:text="#{management.redisKeepPassword}"></span></label>
+<label><input type="checkbox" name="ssl" value="true" th:checked="${redisSsl}"/> TLS</label>
+<div class="form-actions"><button type="submit" class="wiki-button" th:text="#{management.redisTest}"></button><p class="form-message" role="status" hidden></p></div>
+</form></fieldset></div></body></html>

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"><body><div th:fragment="content"><p class="wiki-hint" th:text="#{access.hint}"></p>    <div id="openapi-access" th:if="${canManage}">
+        <h2 th:text="#{access.openapi.title}">接口文档访问权限</h2>
+        <p class="wiki-hint" th:text="#{access.openapi.hint}"></p>
+        <form id="openapi-access-form" class="wiki-form access-rule-form" method="post">
+            <input type="hidden" name="target" th:value="${openApiRule.target}"/>
+            <input type="hidden" name="action" th:value="${openApiRule.action}"/>
+            <th:block th:replace="~{fragments/access-rule-scope :: scope(item=${openApiRule}, prefix=${'openapi'}, groups=${groups})}"/>
+            <div class="form-actions">
+                <button type="submit" class="wiki-button" th:text="#{access.save}">保存</button>
+            </div>
+        <p class="form-message" role="status" hidden></p></form>
+    </div>
+
+    <h2 th:text="#{access.defaults}">默认规则（目标 *）</h2>
+    <table class="wikitable access-table">
+        <tr>
+            <th th:text="#{access.action}">动作</th>
+            <th th:text="#{access.current}">当前</th>
+            <th th:if="${canManage}" th:text="#{access.change}">修改</th>
+        </tr>
+        <tr th:each="item : ${defaults}">
+            <td th:data-label="#{access.action}" th:text="${item.actionName}">查看</td>
+            <td th:data-label="#{access.current}" class="rule-current" th:text="${item.groupsText}">所有人</td>
+            <td th:data-label="#{access.change}" th:if="${canManage}">
+                <form class="access-rule-form access-inline-form" method="post">
+                    <input type="hidden" name="target" value="*"/>
+                    <input type="hidden" name="action" th:value="${item.action}"/>
+                    <th:block th:replace="~{fragments/access-rule-scope :: scope(item=${item}, prefix=${'def-' + item.action}, groups=${groups})}"/>
+                    <button type="submit" class="wiki-button" th:text="#{access.save}">保存</button>
+                <p class="form-message" role="status" hidden></p></form>
+            </td>
+        </tr>
+    </table>
+
+    <div id="access-rules-list"><h2 th:text="#{access.rules}">页面的访问规则</h2>
+    <p th:if="${#lists.isEmpty(rules)}" th:text="#{access.empty}">暂无自定义规则，全部走默认规则。</p>
+    <table class="wikitable access-table" th:unless="${#lists.isEmpty(rules)}">
+        <tr>
+            <th th:text="#{access.target}">目标</th>
+            <th th:text="#{access.action}">动作</th>
+            <th th:text="#{access.scope}">允许范围</th>
+            <th th:if="${canManage}" th:text="#{access.change}">修改</th>
+        </tr>
+        <tr th:each="item : ${rules}">
+            <td th:data-label="#{access.target}">
+                <a th:if="${!#strings.startsWith(item.target, '*')}"
+                   th:href="${item.target == openApiRule.target} ? @{/swagger-ui.html} : @{/wiki/{title}(title=${item.target})}"
+                   th:text="${item.target}">首页</a>
+                <span th:if="${#strings.startsWith(item.target, '*')}" th:text="${item.target}">帮助:*</span>
+            </td>
+            <td th:data-label="#{access.action}" th:text="${item.actionName}">查看</td>
+            <td th:data-label="#{access.current}" class="rule-current" th:text="${item.groupsText}">管理员</td>
+            <td th:data-label="#{access.change}" th:if="${canManage}">
+                <button type="button" class="wiki-button access-rule-edit" th:attr="data-target=${item.target},data-action=${item.action},data-scope=${item.scope},data-groups=${#strings.listJoin(item.groupSet, '|')}" th:text="#{access.change}"></button>
+                <button type="button" class="wiki-button wiki-button-quiet wiki-button-danger access-rule-delete"
+                        th:attr="data-id=${item.id}" th:text="#{access.delete}">删除</button>
+            </td>
+        </tr>
+    </table>
+
+    </div><h2 id="rule-editor-title" th:data-add-label="#{access.add}" th:data-edit-label="#{management.editRule}" th:text="#{access.add}">添加规则</h2>
+    <form id="access-new-form" class="wiki-form access-rule-form" th:if="${canManage}" method="post">
+        <div class="form-field">
+            <label for="access-target" th:text="#{access.target}">目标</label>
+            <input type="text" id="access-target" name="target" list="access-target-list" required
+                   th:placeholder="#{access.targetPlaceholder}"/>
+            <datalist id="access-target-list">
+                <option th:each="option : ${pageOptions}" th:value="${option.title}"></option>
+            </datalist>
+            <div class="wiki-hint" th:text="#{access.targetHint}">
+                页面标题 / 特殊:页面名 / 前缀（以 * 结尾，如 帮助:*）/ *（全部）
+            </div>
+        </div>
+        <div class="form-field">
+            <label for="access-action" th:text="#{access.action}">动作</label>
+            <select id="access-action" name="action">
+                <option th:each="action : ${actions}" th:value="${action.id}"
+                        th:text="${action.name}">查看</option>
+            </select>
+        </div>
+        <div class="form-field">
+            <span th:text="#{access.scope}">允许范围</span>
+            <th:block th:replace="~{fragments/access-rule-scope :: scope(item=${newRule}, prefix=${'new'}, groups=${groups})}"/>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="wiki-button" th:text="#{access.saveRule}">保存规则</button>
+            <button type="button" id="rule-edit-cancel" class="wiki-button" hidden th:text="#{management.cancelEdit}"></button>
+        </div>
+    <p class="form-message" role="status" hidden></p></form>
+</div></body></html>

@@ -239,7 +239,7 @@ class PluginEditHookTest {
     // ==================== 容错 ====================
 
     @Test
-    void pluginExceptionsAreSkippedInsteadOfFailingTheRequest() throws Exception {
+    void pluginExceptionsBlockSavingButDoNotBreakFormRendering() throws Exception {
         extensions.fields.add(new EditFormField() {
             @Override
             public String html(EditFormContext context) {
@@ -264,14 +264,12 @@ class PluginEditHookTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("fake-hook-field")));
 
-        // 坏钩子被跳过，后面的钩子仍然生效（保存成功 + 警告）
+        // 保存守卫异常必须拒绝，原正文保持不变。
         mockMvc.perform(post("/wiki/{title}", title).with(csrf()).session(session)
                         .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                        .param("content", "容错后保存的版本"))
-                .andExpect(status().is3xxRedirection());
-        assertEquals("容错后保存的版本", latest(title));
-        mockMvc.perform(get("/wiki/{title}", title).session(session))
-                .andExpect(content().string(containsString("异常之后仍然执行")));
+                        .param("content", "不应保存的版本"))
+                .andExpect(status().isOk());
+        assertEquals("第一版", latest(title));
     }
 
     // ==================== 来源区分：web / api ====================

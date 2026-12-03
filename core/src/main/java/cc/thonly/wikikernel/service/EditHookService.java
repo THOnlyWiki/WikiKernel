@@ -21,13 +21,16 @@ import java.util.List;
  *     {@link Decision}（放行 / 拒绝 / 放行但提示 / 钩子已自行处理）；</li>
  *     <li>{@link #formFields} / {@link #notices}：编辑页要插入的额外表单字段与提示。</li>
  * </ul>
- * 容错：单个插件抛异常时只记警告并跳过它，页面照常渲染 / 保存（不会 500）；
+ * 表单展示插件异常时跳过；保存守卫异常时拒绝提交；
  * 没有任何插件注册时两个方法都返回空，保存路径与迁移前完全一致。
  */
 @Component
 public class EditHookService {
 
     private static final Logger log = LoggerFactory.getLogger(EditHookService.class);
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<PageEditPolicy> policy;
 
     private final PluginManager pluginManager;
 
@@ -73,14 +76,17 @@ public class EditHookService {
      * {@code WARN} 累计后继续（全部放行时结果升级为 {@code WARN}）。
      */
     public Decision beforeSave(EditContext context) {
+        if (policy != null && !policy.getObject().allows(context)) {
+            return new Decision(EditGuard.Outcome.Result.BLOCK, List.of("edit.policyDenied"), "");
+        }
         List<String> warnings = new ArrayList<>();
         for (EditGuard guard : sortedGuards()) {
             EditGuard.Outcome outcome;
             try {
                 outcome = guard.beforeSave(context);
             } catch (RuntimeException exception) {
-                log.warn("编辑保存前钩子执行失败（已跳过）: {}", guard.getClass().getName(), exception);
-                continue;
+                log.warn("编辑保存前钩子执行失败（已拦截）: {}", guard.getClass().getName(), exception);
+                return new Decision(EditGuard.Outcome.Result.BLOCK, List.of("edit.guardFailed"), "");
             }
             if (outcome == null) {
                 continue;

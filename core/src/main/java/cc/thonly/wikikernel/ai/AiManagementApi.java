@@ -10,6 +10,11 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/ai-management")
 public class AiManagementApi {
+    @ExceptionHandler(AiException.class)
+    public org.springframework.http.ResponseEntity<Object> aiError(AiException exception) {
+        return org.springframework.http.ResponseEntity.status(exception.status() == 0 ? 502 : exception.status())
+                .body(Map.of("message", exception.getMessage()));
+    }
     private final AiProviderRegistry registry;
     private final AiConfig config;
     private final SiteConfig settings;
@@ -42,15 +47,20 @@ public class AiManagementApi {
         for (String id : new TreeSet<>(CoreAiTasks.SCENES)) {
             scenes.add(Map.of("id", id, "enabled", settings.getBoolean("ai.scene." + id + ".enabled", false),
                     "provider", settings.get("ai.scene." + id + ".provider", ""),
+                    "images", settings.getBoolean("ai.scene." + id + ".images", false),
                     "groups", settings.get("ai.scene." + id + ".groups", "管理员|行政员")));
         }
         var rows = registry.settingsRows(0);
         rows.forEach(row -> row.put("allowPrivate", settings.getBoolean("ai.provider." + row.get("id") + ".private", false)));
+        rows.forEach(row -> row.put("images", settings.getBoolean("ai.provider." + row.get("id") + ".images", false)));
         return Map.of("providers", rows, "scenes", scenes,
                 "agent", Map.of("enabled", settings.getBoolean("features.ai-agent", false), "allowNormal", config.settings().allowNormalUsers()),
                 "limits", Map.of("concurrency", settings.getInt("ai.max-concurrency", 1),
-                        "dailyCalls", settings.getInt("ai.daily-call-limit", 100), "timeout", config.settings().timeoutSeconds()),
-                "calls", database.query("SELECT provider, model, outcome, duration_ms, created_at FROM wiki_ai_call ORDER BY id DESC LIMIT 30")
+                        "dailyCalls", settings.getInt("ai.daily-call-limit", 100), "timeout", config.settings().timeoutSeconds(),
+                        "userConcurrency", settings.getInt("ai.user-concurrency", 1),
+                        "userMinute", settings.getInt("ai.user-minute-limit", 6),
+                        "userDaily", settings.getInt("ai.user-daily-limit", 30)),
+                "calls", database.query("SELECT actor_user_id, provider, model, outcome, duration_ms, created_at FROM wiki_ai_call ORDER BY id DESC LIMIT 30")
                         .stream().map(DbRow::values).toList());
     }
 
@@ -77,6 +87,7 @@ public class AiManagementApi {
                 settings.set("ai.provider." + id + ".type", type);
                 settings.set("ai.provider." + id + ".label", form.getOrDefault("label", id).strip());
                 settings.set("ai.provider." + id + ".private", String.valueOf(privateEndpoint));
+                settings.set("ai.provider." + id + ".images", String.valueOf("true".equals(form.get("images"))));
                 var ids = new LinkedHashSet<>(Arrays.asList(settings.get("ai.profiles", "").split(",")));
                 ids.remove(""); ids.add(id);
                 settings.set("ai.profiles", String.join(",", ids));
@@ -93,6 +104,7 @@ public class AiManagementApi {
     @PostMapping("/scene")
     public Object scene(@RequestParam(value = "id") String id, @RequestParam(value = "provider") String provider,
                          @RequestParam(value = "enabled", defaultValue = "false") boolean enabled,
+                         @RequestParam(value = "images", defaultValue = "false") boolean images,
                          @RequestParam(value = "groups", defaultValue = "管理员|行政员") String groups) {
         requireManager();
         if (!CoreAiTasks.SCENES.contains(id) || (enabled && registry.selection(0, provider).isEmpty())) {
@@ -102,6 +114,7 @@ public class AiManagementApi {
             settings.set("ai.scene." + id + ".provider", provider);
             settings.set("ai.scene." + id + ".groups", groups.trim());
             settings.set("ai.scene." + id + ".enabled", String.valueOf(enabled));
+            settings.set("ai.scene." + id + ".images", String.valueOf(images));
             return null;
         });
         return Map.of("saved", true);
@@ -115,14 +128,23 @@ public class AiManagementApi {
 
     @PostMapping("/limits")
     public Object limits(@RequestParam("concurrency") int concurrency, @RequestParam("dailyCalls") int dailyCalls,
-                          @RequestParam("timeout") int timeout) {
+                          @RequestParam("timeout") int timeout,
+                          @RequestParam(value = "userConcurrency", defaultValue = "1") int userConcurrency,
+                          @RequestParam(value = "userMinute", defaultValue = "6") int userMinute,
+                          @RequestParam(value = "userDaily", defaultValue = "30") int userDaily) {
         requireManager();
         if (concurrency < 1 || concurrency > 4 || dailyCalls < 1 || dailyCalls > 10000 || timeout < 5 || timeout > 300) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "并发为 1～4，日请求为 1～10000，超时为 5～300 秒。");
         }
+        if (userConcurrency < 1 || userConcurrency > 4 || userMinute < 1 || userMinute > 60 || userDaily < 1 || userDaily > 10000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "每账号并发为 1～4，每分钟请求为 1～60，每日请求为 1～10000。");
+        }
         settings.set("ai.max-concurrency", String.valueOf(concurrency));
         settings.set("ai.daily-call-limit", String.valueOf(dailyCalls));
         settings.set("ai.timeout-seconds", String.valueOf(timeout));
+        settings.set("ai.user-concurrency", String.valueOf(userConcurrency));
+        settings.set("ai.user-minute-limit", String.valueOf(userMinute));
+        settings.set("ai.user-daily-limit", String.valueOf(userDaily));
         return Map.of("saved", true);
     }
 

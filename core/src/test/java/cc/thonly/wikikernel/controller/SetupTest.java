@@ -147,9 +147,10 @@ class SetupTest {
         MvcResult finishResult = mockMvc.perform(post("/api/setup/finish"))
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.restarting").value(false))
-                .andExpect(jsonPath("$.data.key").isNotEmpty())
+                .andExpect(jsonPath("$.data.key").doesNotExist())
                 .andReturn();
-        String key = JsonPath.read(finishResult.getResponse().getContentAsString(), "$.data.key");
+        String key = java.util.regex.Pattern.compile("key: ([A-Za-z0-9_-]+)")
+                .matcher(Files.readString(CONFIG)).results().findFirst().orElseThrow().group(1);
         assertTrue(Files.exists(CONFIG), "应生成配置文件");
         String yaml = Files.readString(CONFIG, StandardCharsets.UTF_8);
         assertTrue(yaml.contains("type: sqlite"), yaml);
@@ -210,7 +211,7 @@ class SetupTest {
                 .andExpect(jsonPath("$.code").value(200));
         mockMvc.perform(post("/api/setup/finish").session(unlocked))
                 .andExpect(jsonPath("$.code").value(200))
-                .andExpect(jsonPath("$.data.key").value(key));
+                .andExpect(jsonPath("$.data.key").doesNotExist());
         String merged = Files.readString(CONFIG, StandardCharsets.UTF_8);
         assertTrue(merged.contains("type: sqlite"), "核心配置应保留");
         assertTrue(merged.contains("SetupAdmin"), "初始账号应保留");

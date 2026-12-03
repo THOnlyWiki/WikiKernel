@@ -82,6 +82,7 @@ public final class HtmlSanitizer {
         while (attribute.find()) {
             appendAttribute(out, name, attribute);
         }
+        if ("iframe".equals(name)) out.append(" sandbox=\"allow-scripts\" referrerpolicy=\"no-referrer\"");
         out.append('>');
         // iframe 没有 src 就没有任何内容（迁移页里的 <iframe ... /> 靠原站 JS 填 src，
         // WikiKernel 没有那段脚本）；返回空串 = 静默丢弃，不把标签当文字显示。
@@ -100,6 +101,7 @@ public final class HtmlSanitizer {
         String name = attribute.group(1).toLowerCase(Locale.ROOT);
         String value = attribute.group(2) != null ? attribute.group(2)
                 : attribute.group(3) != null ? attribute.group(3) : attribute.group(4);
+        if ("iframe".equals(tag) && ("sandbox".equals(name) || "referrerpolicy".equals(name))) return;
         boolean allowed = GLOBAL_ATTRS.contains(name) || TAG_ATTRS.getOrDefault(tag, Set.of()).contains(name);
         if (!allowed) {
             return;
@@ -129,7 +131,8 @@ public final class HtmlSanitizer {
     }
 
     public static boolean isSafeStyle(String style) {
-        return !DANGEROUS_STYLE.matcher(style).find();
+        return !style.contains("\\") && !style.contains("/*") && !style.contains("&")
+                && !DANGEROUS_STYLE.matcher(style).find();
     }
 
     /** 文本转义（用于正文，不用于属性）。 */

@@ -73,6 +73,10 @@ public class RestApiController {
     private static final int HISTORY_MAX_LIMIT = 100;
     private static final String PAGE_PREFIX = "/rest.php/v1/page/";
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private cc.thonly.wikikernel.service.EditHookService editHooks;
+    @org.springframework.beans.factory.annotation.Autowired
+    private cc.thonly.wikikernel.service.PermissionService permissions;
     private final WikiPageService wikiPageService;
     private final PageCacheService pageCacheService;
     private final SearchService searchService;
@@ -228,8 +232,21 @@ public class RestApiController {
                 return error(HttpStatus.CONFLICT, "edit-conflict", "The page was edited by someone else.");
             }
         }
-        WikiPage page = wikiPageService.editPage(user, title, source,
-                Strings.trimToEmpty(stringOf(payload.get("comment"))));
+        var context = cc.thonly.wikikernel.web.RequestEditContext.api(request,
+                cc.thonly.wikikernel.web.Viewers.of(user, permissions),
+                new cc.thonly.wikikernel.web.RequestEditContext.FormValues(title,
+                        wikiPageService.getByTitle(title).isEmpty(), source,
+                        Strings.trimToEmpty(stringOf(payload.get("comment"))), false,
+                        "edit", longOf(payload.get("latest")), Map.of(), false));
+        var decision = editHooks.beforeSave(context);
+        if (decision.blocked()) return error(HttpStatus.FORBIDDEN, "edit-blocked", decision.message());
+        if (decision.handled()) return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("message", decision.message()));
+        WikiPage page = longOf(payload.get("latest")) == null
+                ? wikiPageService.editPage(user, title, source,
+                        Strings.trimToEmpty(stringOf(payload.get("comment"))), false, false, String.join(",", context.tags()))
+                : wikiPageService.editPageIfLatest(user, title, source,
+                        Strings.trimToEmpty(stringOf(payload.get("comment"))), false, false,
+                        String.join(",", context.tags()), longOf(payload.get("latest")));
         if (page == null) {
             return error(HttpStatus.CONFLICT, "edit-conflict", "The page was edited by someone else.");
         }
@@ -262,8 +279,21 @@ public class RestApiController {
             return error(HttpStatus.BAD_REQUEST, "missing-source", "The 'source' field is required.");
         }
         // 已用 getByTitle 判过存在性（存在 → 409），这里走「不存在即创建」的保存路径
-        WikiPage page = wikiPageService.editPage(user, title, source,
-                Strings.trimToEmpty(stringOf(payload.get("comment"))));
+        var context = cc.thonly.wikikernel.web.RequestEditContext.api(request,
+                cc.thonly.wikikernel.web.Viewers.of(user, permissions),
+                new cc.thonly.wikikernel.web.RequestEditContext.FormValues(title,
+                        wikiPageService.getByTitle(title).isEmpty(), source,
+                        Strings.trimToEmpty(stringOf(payload.get("comment"))), false,
+                        "edit", longOf(payload.get("latest")), Map.of(), false));
+        var decision = editHooks.beforeSave(context);
+        if (decision.blocked()) return error(HttpStatus.FORBIDDEN, "edit-blocked", decision.message());
+        if (decision.handled()) return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("message", decision.message()));
+        WikiPage page = longOf(payload.get("latest")) == null
+                ? wikiPageService.editPage(user, title, source,
+                        Strings.trimToEmpty(stringOf(payload.get("comment"))), false, false, String.join(",", context.tags()))
+                : wikiPageService.editPageIfLatest(user, title, source,
+                        Strings.trimToEmpty(stringOf(payload.get("comment"))), false, false,
+                        String.join(",", context.tags()), longOf(payload.get("latest")));
         if (page == null) {
             return error(HttpStatus.CONFLICT, "page-exists", "The page already exists.");
         }
@@ -358,7 +388,7 @@ public class RestApiController {
                     "A valid CSRF token is required (pass the Action API csrf token as csrf-token).");
         }
         boolean allowed = adminOnly
-                ? accessControlService.can(AccessAction.DELETE, title, user)
+                ? permissions.canManage(user.getId()) && accessControlService.can(AccessAction.DELETE, title, user)
                 : accessControlService.can(action, title, user);
         if (!allowed) {
             return error(HttpStatus.FORBIDDEN, "rest-permission-denied",

@@ -23,6 +23,8 @@ public class OssExtensionPlugin implements WikiPlugin {
 
     @Autowired
     private FileCatalog fileCatalog;
+    @Autowired
+    private cc.thonly.wikikernel.common.service.AccessCheck access;
 
     private OssSyncService syncService;
 
@@ -43,7 +45,7 @@ public class OssExtensionPlugin implements WikiPlugin {
         }
         OssClient client = new OssClient(settings);
         context.register(FileUrlResolver.class, new OssResolver(settings, client));
-        syncService = new OssSyncService(settings, client, fileCatalog, context.dataDir());
+        syncService = new OssSyncService(settings, client, fileCatalog, context.dataDir(), access);
         context.register(FileChangeListener.class, syncService);
         syncService.start();
         context.logger().log(System.Logger.Level.INFO,

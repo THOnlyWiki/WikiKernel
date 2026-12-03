@@ -80,9 +80,9 @@ class UserPageEditSettingTest {
                 .andExpect(jsonPath("$.code").value(403));
 
         WikiUser admin = insertUser("设置管理员" + System.nanoTime());
-        permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN));
+        permissionService.replaceFor(admin.getId(), List.of(PermissionService.GROUP_ADMIN, PermissionService.GROUP_BUREAUCRAT));
         // 不带参数 = 关闭
-        mockMvc.perform(post("/api/site-settings").session(sessionOf(admin)))
+        mockMvc.perform(post("/api/site-settings").session(sessionOf(admin)).param("settings-section", "plugins"))
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.message").value("站点设置已保存"));
         assertFalse(siteSettingsService.getBoolean(SiteSettingsService.ALLOW_OTHER_USER_PAGE_EDIT, true));
