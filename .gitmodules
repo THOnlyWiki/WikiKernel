@@ -9,3 +9,7 @@
 	path = docs
 	url = ../WikiKernel-Docs.git
 	branch = main
+[submodule "plugin/citizen"]
+	path = plugin/citizen
+	url = https://github.com/THOnlyWiki/citizen.git
+	branch = main
