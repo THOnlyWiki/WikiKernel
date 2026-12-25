@@ -365,3 +365,15 @@
         max-width: none;
     }
 }
+/* Citizen does not load the Material Icons ligature font. */
+.skin-citizen #personal-extra .echo-entry:is(.echo-alerts,.echo-notices) .echo-bell::before {
+    content: "";
+    background: currentColor;
+    mask: var(--echo-icon) center / 21px 21px no-repeat;
+}
+.skin-citizen .echo-alerts {
+    --echo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a2 2 0 0 0-2 2v.3A7 7 0 0 0 5 11v4l-2 3v1h18v-1l-2-3v-4a7 7 0 0 0-5-6.7V4a2 2 0 0 0-2-2M9 20a3 3 0 0 0 6 0Z'/%3E%3C/svg%3E");
+}
+.skin-citizen .echo-notices {
+    --echo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M2 3h20v18H2zM4 5v9h5l1.5 2h3l1.5-2h5V5z'/%3E%3C/svg%3E");
+}

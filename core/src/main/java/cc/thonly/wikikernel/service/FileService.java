@@ -36,6 +36,9 @@ public interface FileService {
      */
     WikiFile store(WikiUser uploader, String name, String description, String license, byte[] content);
 
+    /** Create only, without replacing an existing version. */
+    WikiFile storeNew(WikiUser uploader, String name, String description, String license, byte[] content);
+
     /** 按 ID 查文件（含已删除，供删除 / 恢复用）。 */
     Optional<WikiFile> findById(long id);
 

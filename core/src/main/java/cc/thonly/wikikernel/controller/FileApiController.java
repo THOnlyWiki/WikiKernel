@@ -108,6 +108,10 @@ public class FileApiController {
         } catch (IOException exception) {
             return AjaxResult.error(AjaxCode.ERROR, message("files.writeFailed"));
         }
+        boolean createOnly = "true".equals(request.getParameter("createOnly"));
+        if (createOnly && fileService.findAnyByName(fileName).isPresent()) {
+            return AjaxResult.error(AjaxCode.BAD_REQUEST, message("files.exists"));
+        }
         // 动作前钩子（ActionGuard，如插件版滥用过滤器的 action=upload、审核的上传排队）：
         // 载荷是文件内容，钩子可以把它暂存起来（HANDLED = 已自行处理，core 不再写入正式存储）
         ActionHookService.Decision uploadDecision = actionHookService.beforeAction(RequestActionContext.builder(
@@ -130,7 +134,8 @@ public class FileApiController {
             return AjaxResult.success(uploadDecision.message(), handled);
         }
         try {
-            WikiFile file = fileService.store(user, fileName, description, license, bytes);
+            WikiFile file = createOnly ? fileService.storeNew(user, fileName, description, license, bytes)
+                    : fileService.store(user, fileName, description, license, bytes);
             ensureDescriptionPage(user, file, description);
             Map<String, Object> data = fileData(file);
             addWarnings(data, uploadDecision);

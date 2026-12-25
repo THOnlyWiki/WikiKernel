@@ -27,16 +27,8 @@
 
     <!-- ==================== 对话界面 ==================== -->
     <th:block th:if="${!keysPanel}">
-        <p th:if="${chatVisible}" th:text="#{aiAgent.intro}">
-            AI 代理可以阅读词条与模板、按你的要求起草或修改内容；**任何编辑都要你核对预览与差异后确认**才会保存，
-            保存以你的名义进行、不经审核队列，词条底部会带一枚不可见的 AI 水印。
-        </p>
-        <p class="wiki-hint" th:if="${canManage}">
-            <a th:href="@{/wiki/特殊:AI代理(keys=1)}" th:text="#{aiAgent.siteKeysLink}">站点密钥与「允许普通用户使用」（管理员）</a>
-        </p>
-
         <div id="ai-agent-root" class="ai-agent-root" th:if="${chatVisible and hasProvider}"
-             th:attr="data-agent-group=${agentGroup},
+             th:attr="data-viewer-id=${agentViewerId},data-agent-group=${agentGroup},
                       data-demo-providers=${demoProviders},
                       data-msg-thinking=#{aiAgent.thinking},
                       data-msg-failed=#{aiAgent.sendFailed},
@@ -46,8 +38,10 @@
                       data-msg-apply-this=#{aiAgent.applyThis},
                       data-msg-proposal-count-text=#{aiAgent.proposalCountText},
                       data-msg-proposal-conflict-short=#{aiAgent.proposalConflictShort},
+                      data-msg-proposal-missing=#{aiAgent.proposalMissing},
                       data-msg-proposal-missing-short=#{aiAgent.proposalMissingShort},
                       data-msg-apply-all-confirm=#{aiAgent.applyAllConfirm},
+                      data-msg-activity=#{aiAgent.activity},
                       data-msg-steps-count=#{aiAgent.stepsCount},
                       data-msg-preview-refreshed=#{aiAgent.previewRefreshed},
                       data-msg-preview-failed=#{aiAgent.previewFailed},
@@ -73,49 +67,197 @@
                       data-msg-demo-apply-all-confirm=#{aiAgent.demoApplyAllConfirm},
                       data-msg-apply=#{aiAgent.apply},
                       data-msg-apply-all=#{aiAgent.applyAll},
+                      data-msg-skill-hint=#{aiAgent.skillHint},
                       data-msg-save-hint=#{aiAgent.selfReviewHint},
+                      data-msg-delete=#{aiAgent.deleteChat},
+                      data-msg-confirm-delete=#{aiAgent.deleteCheck},
+                      data-msg-copy=#{aiAgent.copy},
+                      data-msg-copied=#{aiAgent.copied},
+                      data-msg-reuse=#{aiAgent.reuse},
+                      data-msg-dirty=#{aiAgent.dirty},
+                      data-msg-term=#{aiAgent.mcpTerm},
+                      data-msg-no-drafts=#{aiAgent.noDrafts},
+                      data-msg-speech=#{aiAgent.noSpeech},
+                      data-msg-invalid-files=#{aiAgent.invalidFiles},
+                      data-msg-loading-files=#{aiAgent.loadingFiles},
+                      data-msg-image-prompt=#{aiAgent.imagePrompt},
+                      data-msg-file-prompt=#{aiAgent.filePrompt},
+                      data-msg-vision=#{aiAgent.vision},
+                      data-msg-images-unsupported=#{aiAgent.imagesUnsupported},
+                      data-msg-direct=#{aiAgent.direct},
+                      data-msg-reported=#{aiAgent.reported},
+                      data-msg-unknown=#{aiAgent.unknown},
+                      data-msg-textonly=#{aiAgent.textOnly},
+                      data-msg-publish=#{aiAgent.publish},
+                      data-msg-publishnow=#{aiAgent.publishNow},
+                      data-msg-filename=#{aiAgent.fileName},
+                      data-msg-description=#{aiAgent.description},
+                      data-msg-source=#{aiAgent.source},
+                      data-msg-license=#{aiAgent.license},
+                      data-msg-target=#{aiAgent.target},
+                      data-msg-reusefile=#{aiAgent.reuseFile},
+                      data-msg-close=#{aiAgent.close},
+                      data-msg-duplicate=#{aiAgent.duplicate},
+                      data-msg-uploading=#{aiAgent.uploading},
+                      data-msg-pending=#{aiAgent.pending},
+                      data-msg-published=#{aiAgent.published},
+                      data-msg-invaliddocument=#{aiAgent.invalidDocument},
+                      data-msg-uploaderror=#{aiAgent.uploadError},
+                      data-msg-chooselicense=#{aiAgent.chooseLicense},
+                      data-msg-insertfile=#{aiAgent.insertFile},
+                      data-msg-send=#{aiAgent.send},
+                      data-msg-stop=#{aiAgent.stop},
                       data-msg-you=#{aiAgent.you}">
-            <div class="ai-agent-toolbar">
-                <label for="ai-agent-provider" th:text="#{aiAgent.provider}">AI 厂商</label>
-                <select id="ai-agent-provider">
+            <dialog id="ai-file-dialog" aria-labelledby="ai-file-heading">
+                <header><strong id="ai-file-heading"></strong><button type="button" id="ai-file-close" th:aria-label="#{aiAgent.close}">×</button></header>
+                <img id="ai-file-preview" hidden alt=""/>
+                <pre id="ai-file-text" hidden></pre>
+                <form id="ai-publish-form">
+                    <label><span th:text="#{aiAgent.fileName}"></span><input required maxlength="150" name="filename"/></label>
+                    <label><span th:text="#{aiAgent.description}"></span><textarea name="description" maxlength="1000" rows="2"></textarea></label>
+                    <label><span th:text="#{aiAgent.source}"></span><input name="source" maxlength="300"/></label>
+                    <label><span th:text="#{aiAgent.license}"></span><select name="license" required>
+                        <option value="" th:text="#{aiAgent.chooseLicense}"></option>
+                        <option>共用领域协议</option><option>知识共享 署名-相同方式共享 4.0</option>
+                        <option>知识共享 署名 4.0</option><option>CC0 1.0 公共领域贡献</option>
+                        <option>公有领域</option><option>保留所有权利</option>
+                    </select></label>
+                    <label><span th:text="#{aiAgent.target}"></span><input name="page" maxlength="255"/></label>
+                    <button type="submit" class="wiki-button wiki-button-primary" th:text="#{aiAgent.publishNow}"></button>
+                </form>
+                <div id="ai-file-result" role="status"></div>
+                <footer><button type="button" id="ai-reuse-file" class="wiki-button" th:text="#{aiAgent.reuseFile}"></button>
+                    <button type="button" id="ai-publish" class="wiki-button" th:text="#{aiAgent.publish}"></button></footer>
+            </dialog>
+            <aside class="ai-history" id="ai-history">
+                <div class="ai-brand">
+                    <span id="ai-brand">ChatGPT</span>
+                    <button type="button" id="ai-find" th:aria-label="#{aiAgent.searchChats}"><svg class="ai-icon i-search" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0"/></svg></button>
+                    <button type="button" id="ai-fold" th:aria-label="#{aiAgent.recent}"><svg class="ai-icon i-fold" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3M10 3v18"/></svg></button>
+                </div>
+                <input id="ai-search" hidden type="search" th:placeholder="#{aiAgent.searchChats}" th:aria-label="#{aiAgent.searchChats}"/>
+                <nav class="ai-actions">
+                    <button type="button" id="ai-new"><svg class="ai-icon i-edit" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3H6q-3 0-3 3v12q0 3 3 3h12q3 0 3-3v-5M9 15l1-4 8-8q3-1 3 3l-8 8z"/></svg> <span th:text="#{aiAgent.newChat}"></span></button>
+                    <button type="button" data-prompt-key="polish"><svg class="ai-icon i-pen" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 19l-2 2-8-8 8-8 8 8-3 3M14 8l5-5 2 2-5 5M5 15l-2 6 6-2"/></svg> <span th:text="#{aiAgent.polish}"></span></button>
+                    <button type="button" data-prompt-key="draft"><svg class="ai-icon i-pages" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l9-1q2 0 2 2l1 11q0 2-2 2l-9 1q-2 0-2-2L3 9q0-2 2-2M9 6V4q0-2 2-2l8 1q2 0 2 2l-1 10q0 2-3 2"/></svg> <span th:text="#{aiAgent.draft}"></span></button>
+                    <button type="button" id="ai-tools"><svg class="ai-icon i-plug" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 7l3 3-3 3 4 3 3-3-3-3 2-2"/></svg> <span th:text="#{aiAgent.tools}"></span></button>
+                    <button type="button" id="ai-more"><svg class="ai-icon i-grid" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M21 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M10 18a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M17.5 15v6M14.5 18h6"/></svg> <span th:text="#{aiAgent.more}"></span></button>
+                </nav>
+                <div class="ai-section" th:text="#{aiAgent.pendingDrafts}"></div>
+                <div id="ai-pending"></div>
+                <div class="ai-section" th:text="#{aiAgent.recent}"></div>
+                <div id="ai-sessions"></div>
+                <button type="button" id="ai-account" aria-expanded="false" aria-controls="ai-profile">
+                    <span class="ai-avatar" th:text="${agentInitial}"></span>
+                    <span><span th:text="${agentUser}"></span><small>WikiKernel</small></span><svg class="ai-icon i-down" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div id="ai-profile" class="ai-pop" hidden>
+                    <a class="ai-profile-head" th:href="${agentProfile}"><span class="ai-avatar" th:text="${agentInitial}"></span>
+                        <span><span th:text="${agentUser}"></span><small>WikiKernel</small></span><svg class="ai-icon i-down" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></a>
+                    <hr/>
+                    <a th:href="${preferencesUrl + '#ai'}"><svg class="ai-icon i-key" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 9a5 5 0 1 1 2 2L6 20H3v-4z"/></svg> <span th:text="#{aiAgent.keysHint}"></span></a>
+                    <a th:if="${canManage}" th:href="${managementUrl}"><svg class="ai-icon i-grid" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M21 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M10 18a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M17.5 15v6M14.5 18h6"/></svg> <span th:text="#{aiAgent.coreManagement}"></span></a>
+                    <button type="button" id="ai-profile-find"><svg class="ai-icon i-search" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0"/></svg> <span th:text="#{aiAgent.searchChats}"></span></button>
+                    <button type="button" id="ai-profile-tools"><svg class="ai-icon i-plug" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 7l3 3-3 3 4 3 3-3-3-3 2-2"/></svg> <span th:text="#{aiAgent.tools}"></span></button>
+                    <a th:href="${agentProfile}"><svg class="ai-icon i-user" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0M6 19q6-10 12 0"/></svg> <span th:text="#{aiAgent.profile}"></span></a>
+                    <a th:href="${preferencesUrl}"><svg class="ai-icon i-settings" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M10 2h4l1 3 3 1 3 4-2 2 2 3-3 4-3-1-1 4h-4l-1-4-3 1-3-4 2-3-2-2 3-4 3-1z"/></svg> <span th:text="#{aiAgent.prefs}"></span></a>
+                    <hr/>
+                    <button type="button" id="ai-help"><svg class="ai-icon i-help" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3l-1 2M12 17v.1"/></svg> <span th:text="#{aiAgent.howtoTitle}"></span></button>
+                    <button type="button" id="ai-exit"><svg class="ai-icon i-exit" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H4v18h6M10 12h11m-5-5 5 5-5 5"/></svg> <span th:text="#{aiAgent.exit}"></span></button>
+                </div>
+            </aside>
+            <div id="ai-split-history" class="ai-split" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="ai-history" th:aria-label="#{aiAgent.resizehistory}" th:title="#{aiAgent.resizehistory}"></div>
+            <div class="ai-agent-chat">
+                <div class="ai-agent-toolbar">
+                    <button type="button" id="ai-menu" aria-controls="ai-history" th:aria-label="#{aiAgent.recent}"><svg class="ai-icon i-fold" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3M10 3v18"/></svg></button>
+                    <button type="button" id="ai-review-toggle" aria-controls="ai-review" hidden th:text="#{aiAgent.review}"></button>
+                    <button type="button" id="ai-expand" th:title="#{aiAgent.expand}" th:aria-label="#{aiAgent.expand}" aria-pressed="false"><svg class="ai-icon i-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5M10 17q2-2 4 0"/></svg></button>
+                </div>
+                <div id="ai-agent-messages" class="ai-agent-messages" role="log"></div>
+                <p id="ai-agent-status" role="status" class="form-message" hidden></p>
+                <div class="ai-composer">
+                    <div id="ai-welcome">
+                        <h2 th:text="#{aiAgent.start}"></h2>
+                        <div class="ai-prompts">
+                            <button type="button" id="ai-polish" th:data-prompt="#{aiAgent.polishPrompt}"><span>🤖</span><span th:text="#{aiAgent.suggestPolish}"></span></button>
+                            <button type="button" id="ai-draft" th:data-prompt="#{aiAgent.draftPrompt}"><svg class="ai-icon i-book" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q5-2 9 1 4-3 9-1v14q-4-2-9 1-4-3-9-1zM12 6v14"/></svg><span th:text="#{aiAgent.suggestDraft}"></span></button>
+                            <button type="button" id="ai-audit" th:data-prompt="#{aiAgent.auditPrompt}"><svg class="ai-icon i-hash" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3 6 21M18 3l-4 18M3 9h18M3 15h18"/></svg><span th:text="#{aiAgent.suggestAudit}"></span></button>
+                        </div>
+                    </div>
+                    <div id="ai-attachments" hidden aria-live="polite">
+                        <div id="ai-file-list"></div>
+                        <label id="ai-vision-row" hidden><span th:text="#{aiAgent.vision}"></span><select id="ai-vision"></select></label>
+                    </div>
+                    <div class="ai-agent-input">
+                        <input type="file" id="ai-image-file" accept="image/png,image/jpeg,.pdf,.docx,.xlsx,.txt,.md,.markdown,.wiki,.wikitext,.csv,.tsv,.json,.yaml,.yml,.log,.xml,.html,.css,.js,.ts,.java,.py,.lua" multiple hidden/>
+                        <button type="button" id="ai-image" th:aria-label="#{aiAgent.attachments}" th:title="#{aiAgent.attachments}"><svg class="ai-icon i-image" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11 11 20a6 6 0 0 1-8-9l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l8-8"/></svg></button>
+                        <button type="button" id="ai-plus" th:aria-label="#{aiAgent.tools}" aria-expanded="false"><svg class="ai-icon i-plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg></button>
+                        <textarea id="ai-agent-input" rows="1" maxlength="120000" th:aria-label="#{aiAgent.ask}" th:placeholder="#{aiAgent.ask}"></textarea>
+                <select hidden id="ai-agent-provider" th:aria-label="#{aiAgent.provider}">
                     <option th:each="provider : ${providers}" th:value="${provider.id}"
                             th:selected="${provider.id == defaultProvider}"
+                            th:attr="data-model=${provider.model},data-source=${provider.source},data-protocol=${provider.protocol},data-label=${provider.label}"
                             th:text="${provider.demo} ? ${provider.label} : #{aiAgent.providerOption(${provider.label}, ${provider.model}, ${provider.sourceLabel})}">deepseek · deepseek-chat（我的密钥）</option>
                 </select>
-                <span class="wiki-hint">
-                    <a th:href="${preferencesUrl + '#ai'}" th:text="#{aiAgent.keysHint}">填自己的密钥</a>
-                </span>
-            </div>
-
-            <div class="ai-agent-chat">
-                <div id="ai-agent-messages" class="ai-agent-messages">
-                    <div class="ai-agent-message ai-agent-message-system"
-                         th:text="#{aiAgent.welcome}">告诉代理你想做什么…</div>
-                </div>
-                <p id="ai-agent-status" class="form-message" hidden></p>
-                <div class="ai-agent-input">
-                    <!-- 演示与真实模型使用相同的输入流程；演示提示由厂商选择控制。 -->
-                    <p id="ai-agent-demo-notice" class="wiki-hint" hidden
-                       th:text="#{aiAgent.demoNotice}">可以自由输入，接下来会展示固定示例；确认后也不会修改站点内容。</p>
-                    <textarea id="ai-agent-input" rows="3" th:placeholder="#{aiAgent.inputPlaceholder}"></textarea>
-                    <div class="ai-agent-input-actions">
-                        <button type="button" id="ai-agent-send" class="wiki-button" th:text="#{aiAgent.send}">发送</button>
-                        <span class="wiki-hint" th:text="#{aiAgent.exampleHint}">
-                            例：帮我把「首页」的导语改得更简洁；或：给「沙盒」新建一节介绍本站
-                        </span>
+                        <button type="button" id="ai-model-toggle" aria-expanded="false" aria-controls="ai-picker"><span></span><small></small></button>
+                        <button type="button" id="ai-mic" th:title="#{aiAgent.dictate}" th:aria-label="#{aiAgent.dictate}"><svg class="ai-icon i-mic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 12a8 8 0 0 0 16 0M12 20v3"/></svg></button>
+                        <button type="button" id="ai-agent-send" th:aria-label="#{aiAgent.send}" th:title="#{aiAgent.send}"><svg class="ai-icon i-wave" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M9 5v14M15 7v10M21 10v4"/></svg><svg class="ai-icon i-up" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V3M4 11l8-8 8 8"/></svg></button>
                     </div>
+                    <div id="ai-picker" class="ai-pop" hidden
+                         th:attr="data-levels=#{aiAgent.levels},data-error=#{aiAgent.modelsError}">
+                        <div id="ai-strength">
+                            <button id="ai-auto" type="button" th:title="#{aiAgent.automatic}" th:aria-label="#{aiAgent.automatic}"><svg class="ai-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 10-13h-8z"/></svg></button>
+                            <strong id="ai-strength-name"></strong>
+                            <button id="ai-model-name" type="button"></button>
+                            <div id="ai-effort-track">
+                                <div class="ai-effort-rail" aria-hidden="true"></div>
+                                <input type="range" id="ai-effort" min="0" max="1" step="any" th:aria-label="#{aiAgent.effort}"/>
+                            </div>
+                        </div>
+                        <div id="ai-choices" hidden>
+                            <div class="ai-pick-title"><span th:text="#{aiAgent.selectModel}"></span><button type="button" id="ai-refresh-models" th:text="#{aiAgent.loadModels}"></button></div>
+                            <div id="ai-model-rows"></div>
+                            <small role="status" id="ai-model-status"></small>
+                        </div>
+                    </div>
+                    <div id="ai-options" class="ai-pop" hidden>
+                        <button type="button" data-prompt-key="polish"><svg class="ai-icon i-pen" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 19l-2 2-8-8 8-8 8 8-3 3M14 8l5-5 2 2-5 5M5 15l-2 6 6-2"/></svg> <span th:text="#{aiAgent.polish}"></span></button>
+                        <button type="button" data-prompt-key="draft"><svg class="ai-icon i-pages" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l9-1q2 0 2 2l1 11q0 2-2 2l-9 1q-2 0-2-2L3 9q0-2 2-2M9 6V4q0-2 2-2l8 1q2 0 2 2l-1 10q0 2-3 2"/></svg> <span th:text="#{aiAgent.draft}"></span></button>
+                        <button type="button" data-prompt-key="audit"><svg class="ai-icon i-search" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0"/></svg> <span th:text="#{aiAgent.audit}"></span></button>
+                        <hr/>
+                        <button type="button" data-web-tool="@websearch" th:if="${webEnabled}" hidden>
+                            <svg class="ai-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-8 9 0 18M12 3q8 9 0 18"/></svg>
+                            <span th:text="#{aiAgent.webSearch}"></span></button>
+                        <button type="button" data-web-tool="@webread" th:if="${webEnabled}" hidden>
+                            <svg class="ai-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14l4-4M8 10l-3 3a4 4 0 0 0 6 6l3-3M16 14l3-3a4 4 0 0 0-6-6l-3 3"/></svg>
+                            <span th:text="#{aiAgent.webRead}"></span></button>
+                        <small th:text="#{aiAgent.sharing}" th:if="${!#lists.isEmpty(mcpTools)}"></small>
+                        <small th:if="${!webEnabled and #lists.isEmpty(mcpTools)}" th:text="#{aiAgent.noMcp}"></small>
+                    </div>
+                        <div id="ai-mcp" th:if="${webEnabled or !#lists.isEmpty(mcpTools)}"
+                             th:attr="data-mcp=${!#lists.isEmpty(mcpTools)},data-search=#{aiAgent.webQuery},data-web=#{aiAgent.webSharing},data-default=#{aiAgent.webPrompt}">
+                            <select id="ai-tool" th:aria-label="#{aiAgent.tools}">
+                                <option value="" th:text="#{aiAgent.noTool}"></option>
+                                <option value="@websearch" th:if="${webEnabled}" th:text="#{aiAgent.webSearch}"></option>
+                                <option value="@webread" th:if="${webEnabled}" th:text="#{aiAgent.webRead}"></option>
+                                <option value="@auto" th:if="${!#lists.isEmpty(mcpTools)}" th:text="#{aiAgent.autoTool}"></option>
+                                <option th:each="tool : ${mcpTools}" th:value="${tool}" th:text="${'MCP · ' + tool}"></option>
+                            </select>
+                            <input id="ai-term" hidden maxlength="120" th:placeholder="#{aiAgent.mcpTerm}" th:aria-label="#{aiAgent.mcpTerm}"/>
+                        </div>
+                    <small id="ai-sharing" hidden th:text="#{aiAgent.sharing}"></small>
+                    <p id="ai-agent-demo-notice" class="wiki-hint" hidden th:text="#{aiAgent.demoNotice}"></p>
                 </div>
-                <details class="ai-agent-steps" id="ai-agent-steps">
-                    <summary>
-                        <span class="ai-agent-steps-icon" aria-hidden="true"></span>
-                        <span class="ai-agent-steps-title" th:text="#{aiAgent.steps}">执行过程（工具调用）</span>
-                        <span class="ai-agent-steps-count" id="ai-agent-step-count"></span>
-                        <span class="wiki-hint ai-agent-steps-toggle" th:text="#{aiAgent.stepsToggleHint}">点击展开 / 收起</span>
-                    </summary>
-                    <ol id="ai-agent-step-list"></ol>
-                </details>
+                <div class="ai-pop" id="ai-guide" hidden>
+                    <strong th:text="#{aiAgent.howtoTitle}"></strong>
+                    <p th:text="#{aiAgent.reviewHint}"></p><p th:text="#{aiAgent.shortcuts}"></p>
+                    <p th:text="#{aiAgent.temporary}"></p>
+                    <p th:text="#{aiAgent.demoNotice}"></p>
+                </div>
             </div>
-
+            <div id="ai-split-review" class="ai-split" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="ai-review" th:aria-label="#{aiAgent.resizereview}" th:title="#{aiAgent.resizereview}"></div>
+            <div id="ai-review" hidden>
+                <button type="button" id="ai-back" th:aria-label="#{aiAgent.back}" th:title="#{aiAgent.back}"><svg class="ai-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
             <div id="ai-agent-proposal-list" class="ai-agent-proposal-list" hidden>
                 <div class="ai-agent-proposal-list-head">
                     <strong th:text="#{aiAgent.proposalList}">待确认提案（可多条目）</strong>
@@ -128,7 +270,7 @@
 
             <div id="ai-agent-proposal" class="ai-agent-proposal" hidden>
                 <h2>
-                    <span th:text="#{aiAgent.proposal}">待确认的编辑</span>：
+                    <span th:text="#{aiAgent.proposal}">待确认的编辑</span>
                     <span id="ai-agent-proposal-title"></span>
                 </h2>
                 <p class="wiki-hint" id="ai-agent-proposal-meta"></p>
@@ -169,13 +311,7 @@
                 </p>
             </div>
 
-            <h2 th:text="#{aiAgent.howtoTitle}">使用说明</h2>
-            <ol class="ai-agent-howto">
-                <li th:text="#{aiAgent.howtoRead}">代理可以 read 词条、search 搜索、list 列举（含模板/模块命名空间）、info 看模板与分类、history 看历史。</li>
-                <li th:text="#{aiAgent.howtoConfirm}">代理只能 propose（生成提案）：你必须看到预览与差异并点「确认提交」，编辑才落库。</li>
-                <li th:text="#{aiAgent.howtoMultiPage}">一次会话可以改多个页面（例如正文 + 它引用的模板）：提案会在上方列成列表，可以逐个确认，也可以一键全部提交；引用了不存在的模板时代理会被告知一并创建，没覆盖的会标「缺模板」。</li>
-                <li th:text="#{aiAgent.howtoConfig}">厂商密钥在网页上填：参数设置 → AI 代理（我的密钥）；站点共用密钥由管理员在 特殊:AI代理?keys=1 里填。也可以写在 LocalSettings.yaml 的 wikikernel.ai.providers 里。</li>
-            </ol>
+            </div>
         </div>
     </th:block>
 </section>

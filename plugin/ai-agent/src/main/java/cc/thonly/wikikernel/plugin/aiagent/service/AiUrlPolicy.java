@@ -56,7 +56,7 @@ public final class AiUrlPolicy {
         }
     }
 
-    private static boolean isPublic(InetAddress address) {
+    static boolean isPublic(InetAddress address) {
         if (address.isAnyLocalAddress() || address.isLoopbackAddress()
                 || address.isLinkLocalAddress() || address.isSiteLocalAddress()
                 || address.isMulticastAddress()) {
@@ -80,8 +80,28 @@ public final class AiUrlPolicy {
                     || a >= 240);
         }
         if (bytes.length == 16) {
+            // IPv4-mapped addresses must use the IPv4 policy too. Otherwise
+            // ::ffff:127.0.0.1 and similar forms can bypass private-range checks.
+            boolean mapped = true;
+            for (int index = 0; index < 10; index++) {
+                if (bytes[index] != 0) {
+                    mapped = false;
+                    break;
+                }
+            }
+            if (mapped && (bytes[10] & 0xff) == 0xff && (bytes[11] & 0xff) == 0xff) {
+                int a = bytes[12] & 0xff;
+                int b = bytes[13] & 0xff;
+                return !(a == 0 || a == 10 || a == 127
+                        || (a == 169 && b == 254)
+                        || (a == 172 && b >= 16 && b <= 31)
+                        || (a == 192 && b == 168)
+                        || (a == 100 && b >= 64 && b <= 127)
+                        || a >= 240);
+            }
             int first = bytes[0] & 0xff;
-            return (first & 0xfe) != 0xfc; // fc00::/7
+            return (first & 0xfe) != 0xfc && !(first == 0x20 && (bytes[1] & 0xff) == 0x01
+                    && (bytes[2] & 0xff) == 0x0d && (bytes[3] & 0xff) == 0xb8);
         }
         return false;
     }

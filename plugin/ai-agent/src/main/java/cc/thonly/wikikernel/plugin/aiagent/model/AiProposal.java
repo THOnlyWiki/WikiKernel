@@ -1,6 +1,7 @@
 package cc.thonly.wikikernel.plugin.aiagent.model;
 
 import java.time.LocalDateTime;
+import cc.thonly.wikikernel.common.extension.EditSkill;
 
 /**
  * Agent 提出的一个「待确认编辑」：**必须**由用户在界面上确认（看到渲染预览与差异，可以自己改正文）后才提交；
@@ -28,7 +29,13 @@ public record AiProposal(
         String previewHtml,
         String diffHtml,
         LocalDateTime createdAt,
-        boolean demo) {
+        boolean demo, String skill, EditSkill.Draft draft) {
+
+    public AiProposal(String id, String title, String content, String comment, Long baseRevisionId,
+                      boolean creating, long baseSize, String previewHtml, String diffHtml,
+                      LocalDateTime createdAt, boolean demo) {
+        this(id, title, content, comment, baseRevisionId, creating, baseSize, previewHtml, diffHtml, createdAt, demo, "", null);
+    }
 
     public AiProposal(String id, String title, String content, String comment, Long baseRevisionId,
                       boolean creating, long baseSize, String previewHtml, String diffHtml,

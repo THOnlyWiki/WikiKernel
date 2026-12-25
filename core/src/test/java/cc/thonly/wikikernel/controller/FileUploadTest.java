@@ -79,6 +79,20 @@ class FileUploadTest {
     private WikiUserMapper wikiUserMapper;
 
     @Test
+    void createOnlyRejectsReplacementAndDuplicateBytes() throws Exception {
+        WikiUser user = insertUser("上传测试员" + System.nanoTime());
+        String name = "附件" + System.nanoTime() + ".txt";
+        byte[] text = name.getBytes(StandardCharsets.UTF_8);
+        mockMvc.perform(multipart("/api/files/upload").file(new MockMultipartFile("file", name, "text/plain", text))
+                .param("createOnly", "true").session(sessionOf(user))).andExpect(jsonPath("$.code").value(200));
+        mockMvc.perform(multipart("/api/files/upload").file(new MockMultipartFile("file", name, "text/plain", PNG_V2))
+                .param("createOnly", "true").session(sessionOf(user))).andExpect(jsonPath("$.code").value(400));
+        mockMvc.perform(multipart("/api/files/upload").file(new MockMultipartFile("file", "copy" + name, "text/plain", text))
+                .param("createOnly", "true").session(sessionOf(user))).andExpect(jsonPath("$.code").value(400));
+        assertEquals(1, fileService.findByName(name).orElseThrow().getVersion());
+    }
+
+    @Test
     void uploadRequiresLoginAndFollowsUploadRule() throws Exception {
         WikiUser user = insertUser("上传用户" + System.nanoTime());
         String name = "上传测试" + System.nanoTime() + ".png";

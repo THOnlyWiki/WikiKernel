@@ -87,7 +87,7 @@ public class EchoPlugin implements WikiPlugin {
 
     @Override
     public PluginDescriptor descriptor() {
-        return new PluginDescriptor("echo", "Echo", "1.0.0",
+        return new PluginDescriptor("echo", "Echo", "1.0.1",
                 "Notifications for talk page edits, mentions and rollbacks"
                         + " (Special:Notifications + header bell)");
     }

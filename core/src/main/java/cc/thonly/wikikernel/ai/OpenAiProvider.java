@@ -28,8 +28,14 @@ public class OpenAiProvider implements AiProvider {
     private final Double temperature;
     private final Integer maxTokens;
     private final AiHttp http;
+    private final String effort;
 
     public OpenAiProvider(String id, AiProviderConfig config, AiHttp http) {
+        this(id, config, http, "");
+    }
+
+    OpenAiProvider(String id, AiProviderConfig config, AiHttp http, String effort) {
+        this.effort = effort;
         this.id = id;
         this.label = config.label().isBlank() ? id : config.label();
         this.model = config.model();
@@ -68,8 +74,14 @@ public class OpenAiProvider implements AiProvider {
 
     @Override
     public String complete(List<AiMessage> messages) {
+        return complete(messages, null);
+    }
+
+    @Override
+    public String complete(List<AiMessage> messages, java.util.function.Consumer<String> delta) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
+        if (!effort.isBlank()) body.put("reasoning_effort", effort);
         body.put("messages", messages.stream()
                 .map(message -> Map.of("role", message.role(), "content", content(message)))
                 .toList());
@@ -82,6 +94,10 @@ public class OpenAiProvider implements AiProvider {
         Map<String, String> headers = new LinkedHashMap<>();
         if (!apiKey.isEmpty()) {
             headers.put("Authorization", "Bearer " + apiKey);
+        }
+        if (delta != null) {
+            body.put("stream", true);
+            return http.streamCompletion(baseUrl + "/chat/completions", headers, body, delta);
         }
         JsonNode root = http.postJson(baseUrl + "/chat/completions", headers, body);
         JsonNode content = root.path("choices").path(0).path("message").path("content");

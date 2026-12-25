@@ -42,7 +42,7 @@ public final class EchoHeadProvider implements HtmlHeadProvider {
             return List.of();
         }
         return List.of(
-                "<link rel=\"stylesheet\" href=\"/plugins/echo/echo.css\">",
+                "<link rel=\"stylesheet\" href=\"/plugins/echo/echo.css?v=1.0.1\">",
                 "<script>window.WIKI_MESSAGES = Object.assign(window.WIKI_MESSAGES || {}, {"
                         + "echoMarkAllRead: " + EchoSupport.json(support.message("echo.markAllRead")) + ","
                         + "echoViewAll: " + EchoSupport.json(support.message("echo.viewAll")) + ","

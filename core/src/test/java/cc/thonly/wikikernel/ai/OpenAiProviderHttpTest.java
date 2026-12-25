@@ -25,7 +25,13 @@ class OpenAiProviderHttpTest {
             authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
             byte[] body = "{\"choices\":[{\"message\":{\"content\":\"OK\"}}]}"
                     .getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            boolean streaming = requestBody.get().contains("\"stream\":true");
+            if (streaming) {
+                body = ("data: {\"choices\":[{\"delta\":{\"content\":\"A\"}}]}\n\n"
+                        + "data: {\"choices\":[{\"delta\":{\"content\":\"B\"}}]}\n\ndata: [DONE]\n\n")
+                        .getBytes(StandardCharsets.UTF_8);
+            }
+            exchange.getResponseHeaders().add("Content-Type", streaming ? "text/event-stream" : "application/json");
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
@@ -42,6 +48,10 @@ class OpenAiProviderHttpTest {
             assertTrue(requestBody.get().contains("\"model\":\"test-model\""));
             assertTrue(requestBody.get().contains("\"system\""));
             assertEquals("Bearer test-key", authorization.get());
+            var deltas = new java.util.ArrayList<String>();
+            assertEquals("AB", client.complete(java.util.List.of(
+                    cc.thonly.wikikernel.common.ai.AiMessage.user("hello")), deltas::add));
+            assertEquals(java.util.List.of("A", "B"), deltas);
         } finally {
             server.stop(0);
         }

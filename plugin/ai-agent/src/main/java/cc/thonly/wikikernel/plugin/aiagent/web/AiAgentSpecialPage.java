@@ -90,6 +90,13 @@ public class AiAgentSpecialPage implements SpecialPage {
         model.put("normalUsersAllowed", agentService.normalUsersAllowed());
         model.put("agentGroup", AiAgentSupport.GROUP_AI_AGENT);
         model.put("loggedIn", viewer.loggedIn());
+        if (viewer.loggedIn()) {
+            model.put("agentUser", viewer.name());
+            model.put("agentViewerId", viewer.id());
+            model.put("agentProfile", AiAgentSupport.pagePath("用户:" + viewer.name()));
+            model.put("agentInitial", viewer.name().isBlank() ? "W" :
+                    viewer.name().substring(0, viewer.name().offsetByCodePoints(0, 1)));
+        }
         model.put("canManage", canManage);
         model.put("keysPanel", keysPanel);
         model.put("chatVisible", !keysPanel && agentService.enabled() && agentService.allowed(viewer));
@@ -105,11 +112,14 @@ public class AiAgentSpecialPage implements SpecialPage {
                 row.put("demo", demo);
                 row.put("model", selection.model());
                 row.put("source", selection.source());
+                row.put("protocol", selection.type());
                 row.put("sourceLabel", support.message("aiAgent.source." + selection.source(), selection.source()));
                 providers.add(row);
             }
         }
         model.put("providers", providers);
+        model.put("webEnabled", agentService.webEnabled(viewer));
+        model.put("mcpTools", agentService.mcpTools(viewer));
         model.put("defaultProvider", providerRegistry.defaultVendorId(viewer.id()));
         model.put("hasProvider", !providers.isEmpty());
         // 演示厂商（目录里 type=mock 的 id 列表）：模板注入到 #ai-agent-root 的 data-demo-providers，

@@ -36,6 +36,23 @@ class AiAgentApiControllerTest {
     }
 
     @Test
+    void streamsAuthenticatedFinalResponse() throws Exception {
+        var f = fixture();
+        var current = new AiAgentFakes.FakeCurrentUser();
+        current.viewer = f.agent("Stream");
+        f.rateLimit.limited = true;
+        var request = new org.springframework.mock.web.MockHttpServletRequest();
+        var response = new org.springframework.mock.web.MockHttpServletResponse();
+        request.setContent("""
+                {"requestId":"12345678901234567890123456789012","message":"Hello","images":[]}
+                """.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        controller(f, current).stream(request, response);
+        var lines = response.getContentAsString().lines().toList();
+        assertTrue(lines.getFirst().contains("start"));
+        assertEquals(200, new tools.jackson.databind.ObjectMapper().readTree(lines.getLast()).at("/result/code").asInt());
+    }
+
+    @Test
     void featureSwitchOffReturnsForbidden() {
         AiAgentFakes.Fixture fixture = fixture();
         AiAgentFakes.FakeCurrentUser currentUser = new AiAgentFakes.FakeCurrentUser();
@@ -83,8 +100,19 @@ class AiAgentApiControllerTest {
     }
 
     @Test
+    void personalKeyDoesNotUsePublicChatBudget() {
+        var fixture = fixture();
+        fixture.rateLimit.limited = true;
+        var current = new AiAgentFakes.FakeCurrentUser();
+        current.viewer = fixture.agent("个人密钥用户");
+        assertEquals(200, controller(fixture, current).chat(null, "deepseek", "测试").getCode());
+        assertEquals(0, fixture.rateLimit.hits);
+    }
+
+    @Test
     void chatIsRateLimitedPerUser() {
         AiAgentFakes.Fixture fixture = fixture();
+        fixture.aiConfig.siteEntries.put("deepseek", fixture.aiConfig.userEntries.remove("deepseek"));
         AiAgentFakes.FakeCurrentUser currentUser = new AiAgentFakes.FakeCurrentUser();
         currentUser.viewer = fixture.agent("接口限流用户");
         AiAgentApiController controller = controller(fixture, currentUser);

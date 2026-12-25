@@ -38,9 +38,14 @@ public class AiKeysApiController {
     private final AiConfig aiConfig;
     private final AiManagementSupport support;
     private final CurrentUser currentUser;
+    private final cc.thonly.wikikernel.common.service.RateLimit limits;
+    private final tools.jackson.databind.ObjectMapper mapper;
 
     public AiKeysApiController(AiProviderRegistry registry, AiConfig aiConfig, AiManagementSupport support,
-                               CurrentUser currentUser) {
+                               CurrentUser currentUser, cc.thonly.wikikernel.common.service.RateLimit limits,
+                               tools.jackson.databind.ObjectMapper mapper) {
+        this.limits = limits;
+        this.mapper = mapper;
         this.registry = registry;
         this.aiConfig = aiConfig;
         this.support = support;
@@ -48,6 +53,53 @@ public class AiKeysApiController {
     }
 
     /** 保存 / 清除某厂商的密钥（{@code scope=user} 或 {@code scope=site}）。 */
+    // New credentials can be tried before saving. Stored secrets are bound to their saved endpoint.
+    @PostMapping(value = "/models", headers = "X-Requested-With=XMLHttpRequest")
+    public AjaxResult<Map<String, Object>> models(@RequestParam Map<String, String> form) {
+        Viewer actor = currentUser.viewer();
+        if (actor == null || !actor.loggedIn()) return AjaxResult.error(AjaxCode.UNAUTHORIZED, message("permissions.loginRequired"));
+        boolean site = "site".equals(form.get("scope"));
+        if (site && !AiManagementSupport.isManager(actor)) return AjaxResult.error(AjaxCode.FORBIDDEN, message("aiAgent.keys.siteForbidden"));
+        String bucket = "models-" + actor.id();
+        var decision = limits.check("ai-agent", bucket);
+        if (decision.limited()) return AjaxResult.error(AjaxCode.TOO_MANY_REQUESTS, message("aiAgent.rateLimited", decision.retryAfterSeconds()));
+        limits.hit("ai-agent", bucket);
+        String id = form.getOrDefault("provider", "").trim();
+        var vendor = registry.vendors().stream().filter(v -> v.id().equals(id)).findFirst().orElse(null);
+        String supplied = form.getOrDefault("apiKey", "").trim();
+        boolean preview = !supplied.isBlank();
+        String failure = message("ai.management.modelsError");
+        if (supplied.length() > 1024 || (vendor == null && !(site && preview))) {
+            return AjaxResult.error(AjaxCode.BAD_REQUEST, failure);
+        }
+        try {
+            var saved = vendor == null ? new AiConfig.Entry("", "", "", "", "") :
+                    (site ? aiConfig.site(id) : aiConfig.user(actor.id(), id));
+            String type = site && preview ? form.getOrDefault("type", "openai") : vendor.type();
+            String key = preview ? supplied : saved.apiKey();
+            String base = form.getOrDefault("baseUrl", "").trim();
+            if (!preview) {
+                if (!base.isBlank() && !base.equals(saved.baseUrl()) &&
+                        !(saved.baseUrl().isBlank() && base.equals(vendor.baseUrl()))) throw new IllegalArgumentException();
+                base = saved.baseUrl();
+            }
+            if (base.isBlank() && vendor != null) base = vendor.baseUrl();
+            if (base.isBlank()) base = switch (type) {
+                case "gemini" -> "https://generativelanguage.googleapis.com";
+                case "anthropic" -> "https://api.anthropic.com";
+                default -> "";
+            };
+            if (key.isBlank() && (!site || vendor.needsKey())) throw new IllegalArgumentException();
+            AiEndpointPolicy.validate(base, site && "true".equals(form.get("allowPrivate")));
+            String proxy = site && preview ? form.getOrDefault("proxy", "") : (site ? saved.proxy() : "");
+            var ids = AiModelList.fetch(new AiHttp(mapper, 15, proxy), type, base, key);
+            if (!ids.models().isEmpty()) return AjaxResult.success("", Map.of("models", ids.models(), "efforts", ids.efforts(), "vision", ids.vision()));
+        } catch (RuntimeException ignored) {
+            // Never forward authentication errors, endpoint details or upstream response bodies.
+        }
+        return AjaxResult.error(AjaxCode.BAD_REQUEST, failure);
+    }
+
     @PostMapping
     public AjaxResult<Map<String, Object>> save(@RequestParam(value = "scope", required = false) String scope,
                                                 @RequestParam(value = "provider", required = false) String provider,

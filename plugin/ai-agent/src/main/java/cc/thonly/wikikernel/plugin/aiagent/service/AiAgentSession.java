@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 一个 AI 代理会话（仅存内存，按会话 id 保留）：
+ * 一个 AI 代理会话（按会话 id 保留）：
  * 对话历史、读过的页面版本（并发检测的基准）、待确认提案、界面用的步骤轨迹。
  * <p>
  * 会话本身不做鉴权；所有读写都通过 {@link AiAgentService}（校验会话属于当前用户）。
@@ -19,7 +19,7 @@ public class AiAgentSession {
 
     private final String id;
     private final Long userId;
-    private final LocalDateTime createdAt = LocalDateTime.now();
+    private final LocalDateTime createdAt;
     private final List<AiMessage> messages = new ArrayList<>();
     /** 标题 → 代理读到时的版本 id（null 值不放入，用 containsKey 区分）。 */
     private final Map<String, Long> readRevisions = new LinkedHashMap<>();
@@ -49,6 +49,12 @@ public class AiAgentSession {
     }
 
     public AiAgentSession(String id, Long userId) {
+        this(id, userId, LocalDateTime.now(), LocalDateTime.now());
+    }
+
+    AiAgentSession(String id, Long userId, LocalDateTime created, LocalDateTime updated) {
+        this.createdAt = created;
+        this.lastUsedAt = updated;
         this.id = id;
         this.userId = userId;
     }

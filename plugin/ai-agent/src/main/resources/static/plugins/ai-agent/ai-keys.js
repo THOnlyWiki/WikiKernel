@@ -104,6 +104,7 @@
             if (modelInput && data.model !== undefined) {
                 modelInput.value = data.model || '';
             }
+            row.dispatchEvent(new Event('ai-key-saved'));
             stateLabel(row, data);
             showMessage(form, result.message || '', true);
         }).catch(function () {
@@ -116,6 +117,7 @@
 
     Array.prototype.forEach.call(forms, function (form) {
         Array.prototype.forEach.call(form.querySelectorAll('.ai-key-row'), function (row) {
+            if (window.wikiModelPicker) window.wikiModelPicker(row, 'user', form.dataset);
             var save = row.querySelector('.ai-key-save');
             var clear = row.querySelector('.ai-key-clear');
             if (save) {

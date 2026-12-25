@@ -12,6 +12,17 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AiImageProtocolTest {
     static final String PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9i8AAAAASUVORK5CYII=";
+    @Test void openAiStreamsDeltasAndRejectsTruncation() throws Exception {
+        var http = new AiHttp(new ObjectMapper(), 5);
+        var data = "data: {\"choices\":[{\"delta\":{\"content\":\"词条\"}}]}\n\n";
+        var bytes = (data + "data: [DONE]\n\n").getBytes(StandardCharsets.UTF_8);
+        var out = new StringBuilder();
+        assertEquals("词条", http.readCompletion(new java.io.ByteArrayInputStream(bytes), true, out::append));
+        assertEquals("词条", out.toString());
+        assertThrows(java.io.IOException.class, () -> http.readCompletion(
+                new java.io.ByteArrayInputStream(data.getBytes(StandardCharsets.UTF_8)), true, out::append));
+    }
+
     @Test void sendsInlineImagesUsingEachConfiguredProtocol() throws Exception {
         var mapper = new ObjectMapper(); var body = new AtomicReference<String>();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

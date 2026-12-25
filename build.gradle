@@ -15,7 +15,7 @@ if (releaseVersion?.isEmpty()) {
 
 allprojects {
     group = 'cc.thonly'
-    version = releaseVersion ?: '1.0.1'
+    version = releaseVersion ?: '1.5.0'
     // 插件独立迭代，产物文件名与描述文件的 plugin.version 使用同一个版本来源。
     if (path.startsWith(':plugin:')) {
         def declaredVersion = findProperty('pluginVersion')

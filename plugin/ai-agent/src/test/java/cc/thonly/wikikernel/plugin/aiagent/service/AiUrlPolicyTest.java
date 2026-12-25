@@ -16,6 +16,7 @@ class AiUrlPolicyTest {
         assertFalse(AiUrlPolicy.isPublicHttpUrl("http://localhost:8080/v1"));
         assertFalse(AiUrlPolicy.isPublicHttpUrl("http://10.0.0.1/v1"));
         assertFalse(AiUrlPolicy.isPublicHttpUrl("http://169.254.169.254/latest/meta-data"));
+        assertFalse(AiUrlPolicy.isPublicHttpUrl("http://[::ffff:127.0.0.1]/v1"));
         assertFalse(AiUrlPolicy.isPublicHttpUrl("ftp://example.com/file"));
         assertFalse(AiUrlPolicy.isPublicHttpUrl("not a url"));
     }

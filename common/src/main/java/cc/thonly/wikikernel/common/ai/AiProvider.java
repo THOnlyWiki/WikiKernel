@@ -34,4 +34,14 @@ public interface AiProvider {
      * @throws AiException 网络 / 鉴权 / 响应解析失败
      */
     String complete(List<AiMessage> messages);
+
+    /** Per-turn personal model selection. Providers must explicitly support overrides. */
+    default AiProvider withOptions(String model, String effort) {
+        throw new AiException(400, "此接口不支持切换模型或思考强度。");
+    }
+
+    /** Optional streaming. Non-streaming providers return the final value as usual. */
+    default String complete(List<AiMessage> messages, java.util.function.Consumer<String> delta) {
+        return complete(messages);
+    }
 }

@@ -12,6 +12,7 @@ import cc.thonly.wikikernel.common.service.UserStore;
 import cc.thonly.wikikernel.plugin.aiagent.hook.AiAgentHeadProvider;
 import cc.thonly.wikikernel.plugin.aiagent.hook.AiKeysPreferenceSection;
 import cc.thonly.wikikernel.plugin.aiagent.service.AiAgentService;
+import cc.thonly.wikikernel.plugin.aiagent.data.WikiAiAgentSession;
 import cc.thonly.wikikernel.common.ai.AiConfig;
 import cc.thonly.wikikernel.common.ai.AiProviderRegistry;
 import cc.thonly.wikikernel.plugin.aiagent.service.MarkdownRenderer;
@@ -50,19 +51,15 @@ public class AiAgentPlugin implements WikiPlugin {
 
 @Override
     public PluginDescriptor descriptor() {
-        return new PluginDescriptor(ID, "AiAgent", "1.1.0",
+        return new PluginDescriptor(ID, "AiAgent", "1.9.0",
                 "Multi-vendor AI chat agent with read-only wiki tools and user-confirmed edit proposals"
                         + " (Special:AiAgent + /api/ai-agent/* + /api/ai-keys/*)");
     }
 
-    /**
-     * 插件自己的表：{@code wiki_user_ai_key}（用户个人厂商密钥）。
-     * core 在 {@code onStart} 前按与 core 相同的 Auto-DDL 规则建表 / 补列；数据访问见
-     * {@link AiConfigService}（走 JDBC 桥）。
-     */
+    /** 会话快照与侧栏摘要由插件维护。 */
     @Override
     public List<Class<?>> schemaEntities() {
-        return List.of();
+        return List.of(WikiAiAgentSession.class);
     }
 
     @Override

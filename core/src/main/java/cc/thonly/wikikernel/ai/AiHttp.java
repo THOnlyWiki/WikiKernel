@@ -93,6 +93,16 @@ final class AiHttp {
                 .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8));
         headers.forEach(builder::header);
 
+        return sendJson(url, builder);
+    }
+
+    JsonNode getJson(String url, Map<String, String> headers) {
+        var builder = HttpRequest.newBuilder(URI.create(url)).GET().timeout(timeout).header("Accept", "application/json");
+        headers.forEach(builder::header);
+        return sendJson(url, builder);
+    }
+
+    private JsonNode sendJson(String url, HttpRequest.Builder builder) {
         HttpResponse<String> response;
         try {
             response = client.send(builder.build(), info -> limitedBody());
@@ -111,6 +121,74 @@ final class AiHttp {
         } catch (RuntimeException exception) {
             throw new AiException("AI 服务返回的不是合法 JSON。");
         }
+    }
+
+    String streamCompletion(String url, Map<String, String> headers, Object body,
+                            java.util.function.Consumer<String> delta) {
+        var builder = HttpRequest.newBuilder(URI.create(url)).timeout(timeout)
+                .header("Content-Type", "application/json")
+                .header("Accept", "text/event-stream, application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(body)));
+        headers.forEach(builder::header);
+        try {
+            var response = client.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
+            try (var input = response.body()) {
+                if (response.statusCode() / 100 != 2) {
+                    throw new AiException(response.statusCode(), "AI 服务返回 HTTP " + response.statusCode());
+                }
+                boolean sse = response.headers().firstValue("Content-Type").orElse("")
+                        .toLowerCase(Locale.ROOT).startsWith("text/event-stream");
+                var task = new java.util.concurrent.FutureTask<>(() -> readCompletion(input, sse, delta));
+                Thread.startVirtualThread(task);
+                try {
+                    return task.get(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+                } finally {
+                    task.cancel(true);
+                }
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AiException("AI 请求被中断");
+        } catch (java.util.concurrent.TimeoutException | java.util.concurrent.ExecutionException | IOException e) {
+            throw new AiException("AI 流式响应中断或格式无效。", e);
+        }
+    }
+
+    String readCompletion(java.io.InputStream input, boolean sse,
+                                  java.util.function.Consumer<String> delta) throws IOException {
+        final int max = 2 * 1024 * 1024;
+        if (!sse) {
+            byte[] bytes = input.readNBytes(max + 1);
+            if (bytes.length > max) throw new IOException("Response too large");
+            String text = mapper.readTree(bytes).at("/choices/0/message/content").asText("");
+            if (text.isBlank()) throw new IOException("Empty response");
+            return text;
+        }
+        var reader = new java.io.BufferedInputStream(input);
+        var line = new java.io.ByteArrayOutputStream();
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < max; i++) {
+            int next = reader.read();
+            if (next == -1) break;
+            if (next != '\n') {
+                line.write(next);
+                continue;
+            }
+            String event = line.toString(StandardCharsets.UTF_8).trim();
+            line.reset();
+            if (!event.startsWith("data:")) continue;
+            String data = event.substring(5).trim();
+            if ("[DONE]".equals(data) && !result.toString().isBlank()) return result.toString();
+            var json = mapper.readTree(data);
+            if (json.has("error")) throw new IOException("Provider rejected stream");
+            String text = json.at("/choices/0/delta/content").asText("");
+            if (!text.isEmpty()) {
+                result.append(text);
+                delta.accept(text);
+            }
+        }
+        // Never execute a partial tool call.
+        throw new IOException("Incomplete response");
     }
 
     private static HttpResponse.BodySubscriber<String> limitedBody() {

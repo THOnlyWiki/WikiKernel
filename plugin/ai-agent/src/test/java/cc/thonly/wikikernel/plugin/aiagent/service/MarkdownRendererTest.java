@@ -59,6 +59,13 @@ class MarkdownRendererTest {
     }
 
     @Test
+    void remoteImagesCannotTriggerBrowserRequests() {
+        String html = renderer.render("![pixel](https://example.org/img) **after**");
+        assertFalse(html.contains("<img"));
+        assertTrue(html.contains("<strong>after</strong>"));
+    }
+
+    @Test
     void blankInputRendersEmpty() {
         assertTrue(renderer.render(null).isEmpty());
         assertTrue(renderer.render("   ").isEmpty());

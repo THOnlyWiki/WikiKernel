@@ -194,7 +194,8 @@ class AiAgentPluginTest {
         AiAgentFakes.Fixture fixture = new AiAgentFakes.Fixture();
         List<String> items = new AiAgentHeadProvider().headItems(new HeadContextStub());
 
-        assertEquals(3, items.size());
+        assertEquals(4, items.size());
+        assertTrue(items.get(1).contains("/js/ai-models.js"));
         assertTrue(items.get(0).contains("/plugins/ai-agent/ai-agent.css"), items.get(0));
         assertTrue(items.stream().anyMatch(item -> item.contains("/plugins/ai-agent/ai-agent.js")));
         assertTrue(items.stream().anyMatch(item -> item.contains("/plugins/ai-agent/ai-keys.js")));
@@ -245,6 +246,12 @@ class AiAgentPluginTest {
         String html = renderSpecialPage(fixture, agent, Map.of(), Locale.SIMPLIFIED_CHINESE);
 
         // 「哪些厂商是演示厂商」由 AiAgentSpecialPage 从目录（type=mock）注入，前端据此显示演示提示
+        assertTrue(html.contains("id=\"ai-sessions\""), html);
+        assertTrue(html.contains("id=\"ai-review\""), html);
+        assertTrue(html.contains("id=\"ai-tool\""), html);
+        assertTrue(html.contains("data-web-tool=\"@websearch\""), html);
+        assertTrue(html.contains("data-web-tool=\"@webread\""), html);
+        assertFalse(html.contains("value=\"@auto\""), html);
         assertTrue(html.contains("data-demo-providers=\"mock\""), html);
         // 演示提示条 + 输入框 + 发送按钮（提示条默认隐藏，选中演示厂商时由 ai-agent.js 显示）
         assertTrue(html.contains("id=\"ai-agent-demo-notice\""), html);

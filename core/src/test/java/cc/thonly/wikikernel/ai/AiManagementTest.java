@@ -104,7 +104,7 @@ class AiManagementTest {
         });
         server.start();
         settings.set("ai.provider.quota-test.private", "true");
-        long used = db.queryOne("SELECT COUNT(*) AS total FROM wiki_ai_call").orElseThrow().longValue("total", 0);
+        long used = db.queryOne("SELECT COUNT(*) AS total FROM wiki_ai_call WHERE quota_scope = 'public'").orElseThrow().longValue("total", 0);
         settings.set("ai.daily-call-limit", String.valueOf(used + 1));
         try {
             var provider = factory.create("quota-test", new cc.thonly.wikikernel.common.ai.AiProviderConfig("openai",
@@ -117,6 +117,51 @@ class AiManagementTest {
             assertEquals(2, row.longValue("output_chars", 0));
             assertEquals(18, row.longValue("input_chars", 0));
         } finally { settings.set("ai.daily-call-limit", "100"); server.stop(0); }
+    }
+
+    @Test
+    void personalCallsRemainAvailableAfterPublicLimitsAndDoNotConsumeThem() throws Exception {
+        var server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            byte[] body = "{\"choices\":[{\"message\":{\"content\":\"OK\"}}]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+        var login = session(true);
+        long owner = ((WikiUser) login.getAttribute(UserSession.ATTRIBUTE)).getId();
+        String id = "quota-personal";
+        try {
+            requestAs(login);
+            String base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
+            settings.set("ai.provider." + id + ".private", "true");
+            config.saveUser(owner, id, "own-key", "", "", "", false);
+            settings.set("ai.user-minute-limit", "1");
+            settings.set("ai.user-daily-limit", "1");
+            long existing = db.queryOne("SELECT COUNT(*) AS n FROM wiki_ai_call WHERE quota_scope = 'public'").orElseThrow().longValue("n", 0);
+            settings.set("ai.daily-call-limit", Long.toString(existing + 1));
+            var own = factory.create(id, new cc.thonly.wikikernel.common.ai.AiProviderConfig(
+                    "openai", base, "own-key", "model", "Test", null, null, ""));
+            var shared = factory.create(id, new cc.thonly.wikikernel.common.ai.AiProviderConfig(
+                    "openai", base, "site-key", "model", "Test", null, null, ""));
+            var input = List.of(cc.thonly.wikikernel.common.ai.AiMessage.user("test"));
+            assertEquals("OK", own.complete(input));
+            assertEquals("OK", shared.complete(input));
+            assertThrows(cc.thonly.wikikernel.common.ai.AiException.class, () -> shared.complete(input));
+            assertEquals("OK", own.complete(input));
+            requestAs(session(true));
+            assertThrows(cc.thonly.wikikernel.common.ai.AiException.class, () -> own.complete(input));
+            assertEquals(2, db.query("SELECT id FROM wiki_ai_call WHERE provider = ? AND quota_scope = 'personal'", id).size());
+            assertEquals(1, db.query("SELECT id FROM wiki_ai_call WHERE provider = ? AND quota_scope = 'public'", id).size());
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+            settings.set("ai.user-minute-limit", "60");
+            settings.set("ai.user-daily-limit", "500");
+            settings.set("ai.daily-call-limit", "5000");
+            server.stop(0);
+        }
     }
 
     @Test
@@ -205,10 +250,10 @@ class AiManagementTest {
                 .andExpect(status().isOk());
         for (boolean enabled : new boolean[]{false, true}) {
             mvc.perform(post("/api/ai-management/scene").session(admin).header("Origin", "http://localhost").header("Host", "localhost")
-                    .param("id", "activity").param("provider", "image-test").param("enabled", "true").param("images", String.valueOf(enabled)))
+                    .param("id", "news").param("provider", "image-test").param("enabled", "true").param("images", String.valueOf(enabled)))
                     .andExpect(status().isOk());
-            assertEquals(enabled, aiTasks.supportsImages("activity"));
+            assertEquals(enabled, aiTasks.supportsImages("news"));
         }
-        settings.set("ai.provider.image-test.images", "false"); assertFalse(aiTasks.supportsImages("activity"));
+        settings.set("ai.provider.image-test.images", "false"); assertFalse(aiTasks.supportsImages("news"));
     }
 }

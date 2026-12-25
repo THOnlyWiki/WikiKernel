@@ -28,6 +28,7 @@
         wrap.appendChild(input); form.appendChild(wrap);
         return input;
     }
+    window.wikiModelPicker(root.querySelector('[data-provider-form]'), 'site', labels);
     async function load() {
         var data = await request('');
         var providers = root.querySelector('[data-providers]');
@@ -46,6 +47,7 @@
             field(form, labels.images, 'images', row.images, 'checkbox');
             field(form, labels.clearCredentials, 'clear', false, 'checkbox');
             var button = node('button', labels.save); button.type = 'submit'; form.appendChild(button);
+            if (row.type !== 'mock') window.wikiModelPicker(form, 'site', labels);
             details.appendChild(form); providers.appendChild(details);
         });
         var scenes = root.querySelector('[data-scenes]'); scenes.replaceChildren();

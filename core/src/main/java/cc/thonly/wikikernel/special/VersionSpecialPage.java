@@ -168,18 +168,17 @@ public class VersionSpecialPage implements SpecialPage {
     /** 已安装的软件：产品 + 版本。 */
     private List<Map<String, Object>> software() {
         List<Map<String, Object>> software = new ArrayList<>();
-        software.add(Map.of("product", WikiKernelInfo.NAME, "version", WikiKernelInfo.VERSION,
-                "projectUrl", WikiKernelInfo.PROJECT_URL));
-        software.add(row("Spring Boot", SpringBootVersion.getVersion()));
+        software.add(row(WikiKernelInfo.NAME, WikiKernelInfo.VERSION, WikiKernelInfo.PROJECT_URL));
+        software.add(row("Spring Boot", SpringBootVersion.getVersion(), "https://spring.io/projects/spring-boot"));
         software.add(row("Java", System.getProperty("java.version")
-                + " (" + System.getProperty("java.vendor") + ")"));
-        String database = databaseInfo();
+                + " (" + System.getProperty("java.vendor") + ")", "https://openjdk.org/"));
+        var database = databaseInfo();
         if (database != null) {
-            software.add(row(message("version.product.database"), database));
+            software.add(database);
         }
         String server = serverInfo();
         if (server != null) {
-            software.add(row(message("version.product.server"), server));
+            software.add(row(message("version.product.server"), server, "https://tomcat.apache.org/"));
         }
         return software;
     }
@@ -311,10 +310,21 @@ public class VersionSpecialPage implements SpecialPage {
         return Strings.isBlank(value) ? null : value;
     }
 
-    private String databaseInfo() {
+    private Map<String, Object> databaseInfo() {
         try (Connection connection = dataSource.getConnection()) {
-            return connection.getMetaData().getDatabaseProductName()
-                    + " " + connection.getMetaData().getDatabaseProductVersion();
+            var metadata = connection.getMetaData();
+            String name = metadata.getDatabaseProductName();
+            String version = metadata.getDatabaseProductVersion();
+            String url = switch (Strings.trimToEmpty(name).toLowerCase(Locale.ROOT)) {
+                case "sqlite" -> "https://www.sqlite.org/";
+                case "h2" -> "https://www.h2database.com/";
+                case "mysql" -> version != null && version.toLowerCase(Locale.ROOT).contains("mariadb")
+                        ? "https://mariadb.org/" : "https://www.mysql.com/";
+                case "mariadb" -> "https://mariadb.org/";
+                case "postgresql" -> "https://www.postgresql.org/";
+                default -> null;
+            };
+            return row(message("version.product.database"), name + " " + version, url);
         } catch (SQLException exception) {
             return null;
         }
@@ -331,9 +341,10 @@ public class VersionSpecialPage implements SpecialPage {
         }
     }
 
-    private Map<String, Object> row(String product, String version) {
+    private Map<String, Object> row(String product, String version, String projectUrl) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("product", product);
+        row.put("projectUrl", projectUrl);
         row.put("version", version);
         return row;
     }

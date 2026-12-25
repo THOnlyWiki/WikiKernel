@@ -9,6 +9,7 @@ public class AiCall {
     @DbColumn private String provider;
     @DbColumn private Long actorUserId;
     @DbColumn private String model;
+    @DbColumn private String quotaScope;
     @DbColumn private String outcome;
     @DbColumn private Long durationMs;
     @DbColumn private Long inputChars;

@@ -140,6 +140,16 @@ public class FileServiceImpl implements FileService {
     @Override
     public WikiFile store(WikiUser uploader, String name, String description,
                           String license, byte[] content) {
+        return storeContent(uploader, name, description, license, content, false);
+    }
+
+    @Override
+    public synchronized WikiFile storeNew(WikiUser uploader, String name, String description, String license, byte[] content) {
+        return storeContent(uploader, name, description, license, content, true);
+    }
+
+    private WikiFile storeContent(WikiUser uploader, String name, String description,
+                                  String license, byte[] content, boolean createOnly) {
         String licenseValue = license == null || license.isBlank()
                 ? FileService.DEFAULT_LICENSE : license.trim();
         if (licenseValue.length() > 80) {
@@ -167,6 +177,28 @@ public class FileServiceImpl implements FileService {
             throw new IllegalArgumentException("files.deletedExists");
         }
 
+        if (createOnly) {
+            if (existing != null) throw new IllegalArgumentException("files.exists");
+            // Compare active local originals of identical size, never return other files' metadata.
+            var candidates = wikiFileMapper.selectList(Wrappers.<WikiFile>lambdaQuery()
+                    .eq(WikiFile::getDeleted, false).eq(WikiFile::getSize, (long) content.length));
+            byte[] buffer = new byte[8192];
+            for (WikiFile candidate : candidates) {
+                Path original = pathOf(candidate);
+                if (!Files.isRegularFile(original)) continue;
+                try (var stream = Files.newInputStream(original)) {
+                    int i = 0;
+                    while (i < content.length) {
+                        int count = stream.readNBytes(buffer, 0, Math.min(buffer.length, content.length - i));
+                        if (count == 0 || !java.util.Arrays.equals(buffer, 0, count, content, i, i + count)) break;
+                        i += count;
+                    }
+                    if (i == content.length && stream.read() == -1) throw new IllegalArgumentException("files.sameContent");
+                } catch (IOException failure) {
+                    throw new IllegalStateException("files.writeFailed", failure);
+                }
+            }
+        }
         String storedName = uniqueStoredName(extension);
         Path path = baseDirectory().resolve(storedName).normalize();
         try {

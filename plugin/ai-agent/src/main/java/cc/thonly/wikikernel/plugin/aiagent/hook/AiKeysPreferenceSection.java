@@ -51,6 +51,9 @@ public class AiKeysPreferenceSection implements PreferenceSection {
     public String html(PreferenceContext context) {
         StringBuilder html = new StringBuilder();
         html.append("<form id=\"preferences-ai-form\" class=\"wiki-form\" data-keys-scope=\"user\"")
+                .append(" data-load-models=\"").append(escape(message(context, "aiAgent.loadModels"))).append('"')
+                .append(" data-choose-model=\"").append(escape(message(context, "aiAgent.chooseModel"))).append('"')
+                .append(" data-models-error=\"").append(escape(message(context, "aiAgent.modelsError"))).append('"')
                 .append(" data-keys-confirm-clear=\"").append(escape(message(context, "preferences.ai.clearConfirm"))).append('"')
                 .append(" data-keep-label=\"").append(escape(message(context, "preferences.ai.keyKeep"))).append('"')
                 .append(" data-default-placeholder=\"").append(escape(message(context, "preferences.ai.keyPlaceholder"))).append("\">");

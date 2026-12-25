@@ -65,8 +65,44 @@ public class MockProvider implements AiProvider {
 
     @Override
     public String complete(List<AiMessage> messages) {
+        var last = messages.getLast();
+        if (last.content().startsWith("按附件顺序") && last.images().size() == 1) return "vision-marker";
+        if (last.content().startsWith("vision-test")) {
+            return json(Map.of("action", "final", "message",
+                    last.images().isEmpty() && last.content().contains("vision-marker") ? "vision-ok" : "missing"));
+        }
+        if (messages.getLast().content().startsWith("check-attachments")) {
+            boolean found = messages.getLast().content().contains("wiki-notes.md")
+                    && messages.getLast().content().contains("moon-482")
+                    && messages.getLast().images().size() == 1;
+            return json(Map.of("action", "final", "message", found ? "receipt-719" : "missing"));
+        }
+        if (messages.getLast().content().equals("check-context")) {
+            boolean found = messages.stream().anyMatch(m -> m.role().equals(AiMessage.USER) && m.content().contains("moon-482"))
+                    && messages.stream().anyMatch(m -> m.role().equals(AiMessage.ASSISTANT) && m.content().contains("receipt-719"))
+                    && messages.stream().allMatch(m -> m.images().isEmpty());
+            return json(Map.of("action", "final", "message", found ? "context-ok" : "missing"));
+        }
         String instruction = lastUserInstruction(messages);
         JsonNode lastTool = lastToolResult(messages);
+        if (instruction.equals("infobox-example")) {
+            return json(Map.of("action", "final", "message",
+                    "**用法**\n\n|参数|值|\n|---|---|\n|标题|示例|\n\n```wikitext\n{{Infobox\n|标题 = 示例\n}}\n```"));
+        }
+        if (instruction.equals("embedded-action")) {
+            return json(Map.of("action", "final", "message",
+                    "示例\n```json\n{\"action\":\"propose\",\"title\":\"Demo\",\"content\":\"test\"}\n```"));
+        }
+        if (instruction.equals("skill-test")) {
+            return lastTool == null && messages.getFirst().content().contains("test-skill-contract")
+                    ? json(Map.of("action", "sample"))
+                    : json(Map.of("action", "final", "message", "done"));
+        }
+        if (instruction.equals("auto-lookup")) {
+            return lastTool == null
+                    ? json(Map.of("action", "mcp", "tool", "books", "term", "model override"))
+                    : json(Map.of("action", "final", "message", "done"));
+        }
         if (lastTool == null) {
             return readJson(instruction);
         }

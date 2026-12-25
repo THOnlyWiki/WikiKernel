@@ -3,6 +3,8 @@ package cc.thonly.wikikernel.plugin.aiagent.service;
 import org.commonmark.Extension;
 import org.commonmark.ext.gfm.strikethrough.StrikethroughExtension;
 import org.commonmark.ext.gfm.tables.TablesExtension;
+import org.commonmark.node.AbstractVisitor;
+import org.commonmark.node.Image;
 import org.commonmark.node.Node;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
@@ -42,6 +44,13 @@ public class MarkdownRenderer {
             return "";
         }
         Node document = parser.parse(markdown);
+        // Never allow model output to initiate browser requests (e.g. tracking pixels).
+        document.accept(new AbstractVisitor() {
+            @Override
+            public void visit(Image image) {
+                image.unlink();
+            }
+        });
         return renderer.render(document).trim();
     }
 }

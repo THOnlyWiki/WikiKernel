@@ -38,6 +38,16 @@ class FooterTest {
     private WikiPageService wikiPageService;
 
     @Test
+    void installedSoftwareLinksToOfficialProjects() throws Exception {
+        mockMvc.perform(get("/wiki/{title}", "特殊:版本"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"https://spring.io/projects/spring-boot\"")))
+                .andExpect(content().string(containsString("href=\"https://openjdk.org/\"")))
+                .andExpect(content().string(containsString("href=\"https://www.sqlite.org/\"")))
+                .andExpect(content().string(containsString("href=\"https://tomcat.apache.org/\"")));
+    }
+
+    @Test
     void footerLeftAndRightPagesControlFooterContent() throws Exception {
         String page = "页脚测试页" + System.nanoTime();
         wikiPageService.editPage(null, page, "正文");

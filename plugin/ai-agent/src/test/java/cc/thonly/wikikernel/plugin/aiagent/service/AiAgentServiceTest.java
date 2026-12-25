@@ -30,6 +30,45 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AiAgentServiceTest {
 
+    @Test
+    void visionReaderOnlyPassesExtractedTextToChat() {
+        var f = fixture();
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        var options = mapper.createObjectNode().put("visionProvider", "deepseek");
+        var reply = f.service.chat(f.agent("Alice"), null, null, "vision-test", "", "", """
+                [{"mediaType":"image/png","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9i8AAAAASUVORK5CYII="}]
+                """, null, null, "", "", () -> {}, options);
+        assertEquals("vision-ok", reply.get("message"));
+    }
+
+    @Test
+    void uploadSuggestionsBoundToOriginalAndCannotChooseLicense() {
+        var mapper = new tools.jackson.databind.ObjectMapper();
+        var uploads = new UploadSuggestions(mapper.createArrayNode().add("a.png"), 1);
+        var action = mapper.createObjectNode().put("index", 2).put("name","b.png").put("license","CC0");
+        assertFalse(uploads.prepare(action));
+        assertFalse(uploads.prepare(action.put("index",1).put("name","b.txt")));
+        assertTrue(uploads.prepare(action.put("name","b.png")));
+        assertFalse(uploads.items().getFirst().containsKey("license"));
+    }
+
+    @Test
+    void fileInsertionRequiresConfirmationAndSavedNoticeLinksToPage() {
+        var f = fixture();
+        var alice = f.agent("Alice");
+        f.service.fileStore = name -> java.util.Optional.of(
+                new cc.thonly.wikikernel.common.service.StoredMediaFile(name, "/f", "/wiki/f", true, "image"));
+        var draft = f.service.insertFile(alice, "", "a.png", PAGE);
+        String id = draft.get("session").toString();
+        assertTrue(draft.get("proposals").toString().contains("原始内容第一行"));
+        assertTrue(draft.get("proposals").toString().contains("[[文件:a.png|thumb]]"));
+        assertTrue(f.editSubmitter.requests.isEmpty());
+        var saved = f.service.apply(alice, id, draft.get("id").toString(), "", null);
+        assertEquals(AiAgentSupport.pagePath(PAGE), saved.get("url"));
+        var history = (List<?>) f.service.sessionView(alice, id).get("messages");
+        assertEquals(saved.get("url"), ((Map<?,?>) history.getLast()).get("url"));
+    }
+
     private static final String PAGE = "AI代理测试页";
 
     private AiAgentFakes.Fixture fixture() {
@@ -37,6 +76,30 @@ class AiAgentServiceTest {
         fixture.useScriptedProvider();
         fixture.page(PAGE, "原始内容第一行\n");
         return fixture;
+    }
+
+    @Test
+    void sessionOwnershipAndToolAuthorizationAreEnforced() {
+        var fixture = fixture();
+        Viewer alice = fixture.agent("Alice");
+        Viewer bob = fixture.agent("Bob");
+        var first = fixture.service.chat(alice, null, null, "页面：" + PAGE);
+        String id = first.get("session").toString();
+        var proposal = (Map<?, ?>) first.get("proposal");
+        assertThrows(AiAgentException.class,
+                () -> fixture.service.apply(alice, id, proposal.get("id").toString(), "", "  "));
+        assertTrue(fixture.editSubmitter.requests.isEmpty());
+        assertEquals(1, ((List<?>) fixture.service.history(alice).get("sessions")).size());
+        assertEquals(List.of(), fixture.service.history(bob).get("sessions"));
+        assertEquals("", fixture.service.sessionView(bob, id).get("session"));
+        assertThrows(AiAgentException.class, () -> fixture.service.deleteSession(bob, id));
+        assertThrows(AiAgentException.class, () -> fixture.service.chat(bob, id, null, "hello"));
+        assertThrows(AiAgentException.class, () -> fixture.service.chat(alice, id, null, "hello", "unknown", "test"));
+        fixture.enabled(false);
+        assertEquals("", fixture.service.sessionView(alice, id).get("session"));
+        fixture.enabled(true);
+        fixture.service.deleteSession(alice, id);
+        assertEquals(List.of(), fixture.service.history(alice).get("sessions"));
     }
 
     @Test
@@ -252,7 +315,13 @@ class AiAgentServiceTest {
         assertFalse(fixture.pageQuery.detail(page).isPresent(), "propose 不应落库");
         assertFalse(fixture.pageQuery.detail(template).isPresent(), "propose 不应落库");
 
-        Map<String, Object> applied = fixture.service.applyAll(agent, session, "多页演示");
+        var ids = ((List<?>) chat.get("proposals")).stream()
+                .map(p -> ((Map<?, ?>) p).get("id").toString()).toList();
+        assertThrows(AiAgentException.class, () -> fixture.service.applyAll(agent, session, "", ids.subList(0, 1)));
+        assertThrows(AiAgentException.class, () -> fixture.service.applyAll(agent, session, "", List.of("stale", ids.getLast())));
+        assertThrows(AiAgentException.class, () -> fixture.service.applyAll(agent, session, "", null));
+        assertTrue(fixture.editSubmitter.requests.isEmpty());
+        Map<String, Object> applied = fixture.service.applyAll(agent, session, "多页演示", ids);
 
         assertEquals(Boolean.TRUE, applied.get("ok"));
         assertEquals(2, applied.get("appliedCount"));
@@ -301,6 +370,34 @@ class AiAgentServiceTest {
     }
 
     @Test
+    void finalMarkdownWithWikiBracesRendersAsTableAndCode() {
+        var f = fixture();
+        Viewer viewer = f.agent("Editor");
+        var answer = f.service.chat(viewer, null, null, "infobox-example");
+        String html = answer.get("messageHtml").toString();
+        assertTrue(html.contains("<table>"), html);
+        assertTrue(html.contains("<code class=\"language-wikitext\">{{Infobox\n"), html);
+        assertFalse(html.contains("\"action\""));
+        var history = f.service.sessionView(viewer, answer.get("session").toString());
+        assertEquals(html, ((Map<?, ?>) ((List<?>) history.get("messages")).getLast()).get("html"));
+        String raw = "{\"action\":\"final\",\"message\":\"```wikitext\\n{{Infobox}}\\n```\"}";
+        String expected = "```wikitext\n{{Infobox}}\n```";
+        assertEquals(expected, f.service.displayAnswer(raw));
+        assertEquals(expected, f.service.displayAnswer("```json\n" + raw + "\n```"));
+        assertEquals("示例 " + raw, f.service.displayAnswer("示例 " + raw));
+        assertEquals(raw + raw, f.service.displayAnswer(raw + raw));
+    }
+
+    @Test
+    void nestedToolExampleDoesNotCreateAProposal() {
+        var f = fixture();
+        var answer = f.service.chat(f.agent("Editor"), null, null, "embedded-action");
+        assertTrue(((List<?>) answer.get("proposals")).isEmpty());
+        assertTrue(answer.get("message").toString().startsWith("示例"));
+        assertEquals(1, answer.get("stepsUsed"));
+    }
+
+    @Test
     void sessionViewRestoresTranscriptStepsAndProposals() {
         AiAgentFakes.Fixture fixture = fixture();
         Viewer agent = fixture.agent("代理寅");
@@ -320,8 +417,9 @@ class AiAgentServiceTest {
         assertFalse(((List<?>) restored.get("steps")).isEmpty());
         assertNotNull(restored.get("proposal"));
 
-        // 没有会话 id / id 不属于当前用户时：回退到该用户最近使用的会话（刷新页面不丢的语义）
-        Map<String, Object> restoredByDefault = fixture.service.sessionView(agent, "不存在的会话");
+        // 仅省略 id 时恢复最近会话，显式失效的 id 不回退。
+        assertEquals("", fixture.service.sessionView(agent, "不存在的会话").get("session"));
+        Map<String, Object> restoredByDefault = fixture.service.sessionView(agent, null);
         assertEquals(session, restoredByDefault.get("session"));
 
         // 匿名 / 未登录：空会话

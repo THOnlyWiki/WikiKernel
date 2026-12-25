@@ -55,12 +55,12 @@ public class AiManagementApi {
         rows.forEach(row -> row.put("images", settings.getBoolean("ai.provider." + row.get("id") + ".images", false)));
         return Map.of("providers", rows, "scenes", scenes,
                 "agent", Map.of("enabled", settings.getBoolean("features.ai-agent", false), "allowNormal", config.settings().allowNormalUsers()),
-                "limits", Map.of("concurrency", settings.getInt("ai.max-concurrency", 1),
-                        "dailyCalls", settings.getInt("ai.daily-call-limit", 100), "timeout", config.settings().timeoutSeconds(),
-                        "userConcurrency", settings.getInt("ai.user-concurrency", 1),
-                        "userMinute", settings.getInt("ai.user-minute-limit", 6),
-                        "userDaily", settings.getInt("ai.user-daily-limit", 30)),
-                "calls", database.query("SELECT actor_user_id, provider, model, outcome, duration_ms, created_at FROM wiki_ai_call ORDER BY id DESC LIMIT 30")
+                "limits", Map.of("concurrency", settings.getInt("ai.max-concurrency", 4),
+                        "dailyCalls", settings.getInt("ai.daily-call-limit", 5000), "timeout", config.settings().timeoutSeconds(),
+                        "userConcurrency", settings.getInt("ai.user-concurrency", 2),
+                        "userMinute", settings.getInt("ai.user-minute-limit", 60),
+                        "userDaily", settings.getInt("ai.user-daily-limit", 500)),
+                "calls", database.query("SELECT actor_user_id, provider, model, quota_scope, outcome, duration_ms, created_at FROM wiki_ai_call ORDER BY id DESC LIMIT 30")
                         .stream().map(DbRow::values).toList());
     }
 
@@ -129,9 +129,9 @@ public class AiManagementApi {
     @PostMapping("/limits")
     public Object limits(@RequestParam("concurrency") int concurrency, @RequestParam("dailyCalls") int dailyCalls,
                           @RequestParam("timeout") int timeout,
-                          @RequestParam(value = "userConcurrency", defaultValue = "1") int userConcurrency,
-                          @RequestParam(value = "userMinute", defaultValue = "6") int userMinute,
-                          @RequestParam(value = "userDaily", defaultValue = "30") int userDaily) {
+                          @RequestParam(value = "userConcurrency", defaultValue = "2") int userConcurrency,
+                          @RequestParam(value = "userMinute", defaultValue = "60") int userMinute,
+                          @RequestParam(value = "userDaily", defaultValue = "500") int userDaily) {
         requireManager();
         if (concurrency < 1 || concurrency > 4 || dailyCalls < 1 || dailyCalls > 10000 || timeout < 5 || timeout > 300) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "并发为 1～4，日请求为 1～10000，超时为 5～300 秒。");

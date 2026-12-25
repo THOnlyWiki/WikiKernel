@@ -12,7 +12,7 @@ import java.util.Set;
 
 @Service
 public class CoreAiTasks implements AiTasks {
-    public static final Set<String> SCENES = Set.of("activity", "news");
+    public static final Set<String> SCENES = Set.of("news");
     private final AiProviderRegistry registry;
     private final SiteConfig settings;
     private final AccessCheck access;

@@ -28,8 +28,8 @@ public class RateLimitProperties {
     /** 密码重置请求：按 IP 记失败（防止被用来刷别人的邮箱）。 */
     private Rule passwordReset = new Rule(10, 3600, 900);
 
-    /** AI 代理对话：默认每用户每小时 30 次（一次对话可能触发多轮模型调用，但只计一次）。 */
-    private Rule aiAgent = new Rule(30, 3600, 600);
+    /** AI 代理对话：公共接口默认每用户每小时 300 次（一次对话可能触发多轮模型调用，但只计一次）。 */
+    private Rule aiAgent = new Rule(300, 3600, 600);
 
     /**
      * 浏览器指纹登录（插件 fingerprint-login）：按「客户端 IP + 指纹摘要」记失败，

@@ -27,6 +27,7 @@
             <button type="submit" th:text="#{ai.management.savePolicy}">保存代理权限</button>
         </form>
         <h2 th:text="#{ai.management.limits}">请求限额</h2>
+        <p class="wiki-hint" th:text="#{ai.management.quotaScope}"></p>
         <form data-limits-form class="wiki-form">
             <label><span th:text="#{ai.management.concurrency}">同时运行的请求数</span><input name="concurrency" type="number" min="1" max="4" required></label>
             <label><span th:text="#{ai.management.dailyCalls}">每天最多请求数（UTC 日界）</span><input name="dailyCalls" type="number" min="1" max="10000" required></label>
@@ -41,6 +42,9 @@
     <link rel="stylesheet" href="/css/ai-management.css">
     <script th:inline="javascript">
         window.wikiAiManagementLabels = {
+            loadModels: /*[[#{ai.management.loadModels}]]*/ '',
+            chooseModel: /*[[#{ai.management.chooseModel}]]*/ '',
+            modelsError: /*[[#{ai.management.modelsError}]]*/ '',
             failed: /*[[#{ai.management.failed}]]*/ '',
             configFile: /*[[#{ai.management.configFile}]]*/ '',
             unconfigured: /*[[#{ai.management.unconfigured}]]*/ '',
@@ -65,5 +69,6 @@
             saved: /*[[#{ai.management.saved}]]*/ ''
         };
     </script>
-    <script defer src="/js/ai-management.js?v=3"></script>
+    <script defer src="/js/ai-models.js?v=1"></script>
+    <script defer src="/js/ai-management.js?v=4"></script>
 </section></body></html>
